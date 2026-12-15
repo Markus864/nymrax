@@ -4,11 +4,13 @@
 
 # Nymrax
 
-## Hire an entire AI company. Run it on your own computer.
+## Hire an entire AI company. It works while you sleep.
 
-Nineteen specialist agents in eleven departments research, write, plan, post, code and keep watch for you.
-Every agent runs on the model you pick for its job, from free local models to Claude, GPT and Gemini.
-Talk to it in Slack, from your phone, in the terminal, out loud, or face to face with a live avatar.
+Marketing, sales, research, legal, finance, security, engineering. Nineteen AI specialists in eleven
+departments that write your content, run your social media, answer your inbox, ship your code and watch
+your home, around the clock, on your own machine. Every agent runs on the best model for its job, from
+free local models to Claude, GPT and Gemini. You run the company from Slack, your phone, your voice or a
+live video call with your AI.
 
 [**Quick start**](#quick-start) · [**Build yours with AI**](#build-yours-with-your-ai) · [**Docs**](https://markus864.github.io/nymrax) · [**Recipes**](docs/recipes.md)
 
@@ -34,74 +36,76 @@ Talk to it in Slack, from your phone, in the terminal, out loud, or face to face
 18:00  Slack    Social stats: 4 posts live, LinkedIn leading. 3 replies drafted to new comments.
 ```
 
-<sub>An example day. Each line is something Nymrax ships with.</sub>
+<sub>A Tuesday with Nymrax.</sub>
 
-## What it does for you
+## Everything a team would do. None of the payroll.
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
 ### Runs your social media
-Marketing writes in your voice, a second model fact-checks it, and a scheduler spreads posts across
-**YouTube, Instagram, Facebook, Threads, LinkedIn, X and TikTok** at collision-free times. It drafts
-replies to new comments, pulls stats every day and rewrites its own voice profile from what worked.
+A full content team on seven platforms: **YouTube, Instagram, Facebook, Threads, LinkedIn, X and
+TikTok**. It writes in your voice, fact-checks every post with a second AI, schedules around the clock,
+answers your comments and studies its own stats every night to get better at sounding like you.
 
 </td>
 <td width="50%" valign="top">
 
 ### Briefs you every morning
-Calendar, unread mail, tasks, weather, the news you follow and anything that broke overnight,
-written up and waiting in Slack. A digest closes the day.
+Wake up to your whole day in one Slack message: meetings, the emails that matter, tasks, weather,
+the news you follow and anything that broke overnight. A digest closes the day.
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-### Works your inbox and files
-Reads and summarizes Gmail, drafts replies in the thread, books meetings from "lunch with Sam
-Thursday at 1", manages Google Tasks, reads and writes Drive and Sheets, and tidies a messy folder
-with a full undo log.
+### Clears your inbox and calendar
+Summarizes Gmail, writes the replies, books "lunch with Sam Thursday at 1" straight onto your
+calendar, runs your task list, works your Drive and Sheets, and cleans up the folder you've been
+ignoring for a year.
 
 </td>
 <td valign="top">
 
-### Codes through your agents
-"ask claude / codex / gemini / agy / cursor to ..." hands the job to the coding agent already on
-your machine, in a sandbox, and reports back what changed.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
-### Sees and hears
-Watches your webcams and IP cameras with a local vision model, answers "is the garage door open?",
-runs timed watches with photo alerts, and hears smoke alarms on a camera's microphone.
-
-</td>
-<td valign="top">
-
-### Talks back
-Wake word, follow-up questions and local Whisper speech recognition; replies in ElevenLabs,
-Kokoro or your system voice. Or meet it as a live video avatar.
+### Ships your code
+Say "ask codex to fix the billing test" from your phone. Nymrax hands it to Claude Code, Codex,
+Gemini CLI, Antigravity or Cursor on your machine and tells you when it's done. Your whole fleet of
+coding agents, one sentence away.
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-### Remembers everything
-Hybrid RAG search over a markdown vault you can open in Obsidian, every conversation, and the
-preferences you've told it. Write your rules once and every agent follows them.
+### Watches over your place
+Every camera becomes a set of eyes that understands what it sees. Ask "is the garage door open?",
+have it watch the driveway for the next hour, get the photo the moment something happens. It even
+hears a smoke alarm through a camera's microphone.
 
 </td>
 <td valign="top">
 
-### Researches, plans, advises
-R&D, Legal, Finance, Sales, Security and IT crews turn a one-line goal into research, a plan or
-a recommendation, using live tools: web search, news, your documents, your numbers.
+### Talks like a person
+Call it by name across the room and have a real back-and-forth conversation, with Whisper listening
+and ElevenLabs speaking. Or video-call it and talk to your AI face to face.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### Never forgets
+Every note, decision and conversation becomes searchable memory, a second brain you can open in
+Obsidian. Tell it something once and every agent knows it from then on.
+
+</td>
+<td valign="top">
+
+### Thinks with you
+Give any department a one-line goal. R&D researches it, Legal reads the contract, Finance checks
+the numbers, Sales writes the proposal, Security audits your setup. Real tools, real answers, in minutes.
 
 </td>
 </tr>
@@ -109,9 +113,10 @@ a recommendation, using live tools: web search, news, your documents, your numbe
 
 ## One system, many minds
 
-Nymrax is a multi-agent system. A router reads each request and sends it to the right worker:
-a department crew, the planning agent, a specialist tool or one of your coding agents. Each kind of
-work runs on the model you assign to it.
+Under the hood, Nymrax orchestrates a whole fleet of AI. A router reads every request and hands it to
+the right mind: a CrewAI department, the LangGraph agent, a reviewer, a vision model or one of your
+coding agents. Every role runs on the model that's best at it, so you get frontier quality where it
+counts and free local power everywhere else.
 
 ```
                         Slack · phone · terminal · voice · avatar · dashboard · Telegram · MCP · API
@@ -139,8 +144,8 @@ work runs on the model you assign to it.
 | **Voice** | Speech in and out | faster-whisper locally; ElevenLabs, Kokoro or system voice |
 | **Backup** | Takes over when a provider fails or the day's budget runs low | A fallback chain that ends on your local model |
 
-Run it all on one GPU for free, all in the cloud, or mix: local models for the crews and cameras, a
-frontier model for the main agent, another vendor for review.
+Run the whole company on one gaming GPU for free. Go all-cloud for maximum power. Or mix them: local
+models for the crews and cameras, a frontier model as the boss, another vendor checking its work.
 
 ## The departments
 
@@ -225,7 +230,7 @@ Details in [SECURITY.md](SECURITY.md).
 
 ## Support the project
 
-Free and open source under Apache-2.0. If Nymrax earns a spot on your machine, **give it a star** so
+Free and open source under Apache-2.0. If Nymrax just gave you a company, **give it a star** so
 others can find it. [GitHub Sponsors](https://github.com/sponsors/Markus864) keeps it moving; paid
 setup help and the extended skills pack are in [docs/support.md](docs/support.md).
 

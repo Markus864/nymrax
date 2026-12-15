@@ -2,12 +2,12 @@
 
 # Nymrax
 
-**Hire an entire AI company. Run it on your own computer.**
+**Hire an entire AI company. It works while you sleep.**
 
-Nineteen specialist agents in eleven departments research, write, plan, post, code and keep watch
-for you. Every agent runs on the model you pick for its job, from free local models to Claude, GPT
-and Gemini. Talk to it in Slack, from your phone, in the terminal, out loud, or face to face with a
-live avatar.
+Marketing, sales, research, legal, finance, security, engineering. Nineteen AI specialists in eleven
+departments that write your content, run your social media, answer your inbox, ship your code and
+watch your home, around the clock, on your own machine. Every agent runs on the best model for its
+job, from free local models to Claude, GPT and Gemini.
 
 Take it as it is, or hand it to your own AI coding agent and let it build the version that fits
 your accounts, tools and habits.
