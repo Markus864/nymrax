@@ -1,0 +1,57 @@
+site_name: Nymrax
+site_description: Your own AI company, running on your own machine.
+repo_url: https://github.com/Markus864/nymrax
+edit_uri: edit/main/docs/
+theme:
+  name: material
+  palette:
+    - scheme: slate
+      primary: deep purple
+      accent: deep purple
+      toggle: {icon: material/weather-sunny, name: Light mode}
+    - scheme: default
+      primary: deep purple
+      accent: deep purple
+      toggle: {icon: material/weather-night, name: Dark mode}
+  features: [navigation.sections, navigation.top, content.code.copy, search.suggest]
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.superfences
+  - pymdownx.details
+  - pymdownx.tabbed: {alternate_style: true}
+  - attr_list
+  - md_in_html
+nav:
+  - Home: index.md
+  - Getting started:
+      - Install: install.md
+      - Build it with your AI: build-with-ai.md
+      - Checklist: checklist.md
+      - Configuration: configuration.md
+  - How it works:
+      - Architecture: architecture.md
+      - Models: models.md
+      - Departments: departments.md
+      - Approvals: approvals.md
+      - Memory vault: memory.md
+      - Scheduled jobs: jobs.md
+      - Coding agents: agents.md
+  - Integrations:
+      - Slack: integrations/slack.md
+      - Google Workspace: integrations/google.md
+      - Social media: integrations/social.md
+      - Voice: integrations/voice.md
+      - Live avatar: integrations/avatar.md
+      - Cameras: integrations/cameras.md
+      - Weather, news, web search: integrations/info.md
+      - n8n: integrations/n8n.md
+      - MCP server: integrations/mcp.md
+  - Apps:
+      - Phone app: apps/phone.md
+      - Glasses and camera apps: apps/glasses.md
+  - Extend: extending.md
+  - Skills catalog: skills-catalog.md
+  - HTTP API: api.md
+  - Support: support.md

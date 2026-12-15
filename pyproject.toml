@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nymrax"
+version = "0.1.0"
+description = "Your own AI company on your own machine: departments, approvals, voice, vision, avatar, memory and automations, wired to the model of your choice."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+authors = [{ name = "Markus" }]
+keywords = ["ai-agent", "agents", "assistant", "personal-ai", "automation", "self-hosted", "ollama", "llm"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+  "pyyaml>=6.0",
+  "requests>=2.31",
+  "flask>=3.0",
+  "waitress>=3.0",
+  "filelock>=3.13",
+]
+
+[project.optional-dependencies]
+slack = ["slack-bolt>=1.18", "slack-sdk>=3.27"]
+google = ["google-api-python-client>=2.120", "google-auth-oauthlib>=1.2", "google-auth-httplib2>=0.2"]
+voice = ["faster-whisper>=1.0", "sounddevice>=0.4", "numpy>=1.26", "soundfile>=0.12", "pyttsx3>=2.90"]
+voice-kokoro = ["kokoro-onnx>=0.4"]
+vision = ["opencv-python-headless>=4.9", "numpy>=1.26"]
+avatar = ["livekit>=0.17", "livekit-api>=0.7", "aiohttp>=3.9", "faster-whisper>=1.0", "numpy>=1.26"]
+social = []  # social platforms use plain requests; kept so "nymrax[social]" still installs
+mcp = ["mcp>=1.2"]
+all = ["nymrax[slack,google,voice,vision,avatar,social,mcp]"]
+dev = ["pytest>=8.0", "ruff>=0.5", "mkdocs-material>=9.5"]
+
+[project.urls]
+Homepage = "https://github.com/Markus864/nymrax"
+Documentation = "https://markus864.github.io/nymrax/"
+Issues = "https://github.com/Markus864/nymrax/issues"
+Funding = "https://github.com/sponsors/Markus864"
+
+[project.scripts]
+nymrax = "nymrax.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nymrax"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.hatch.build.targets.wheel.force-include]
+"vault-template" = "nymrax/vault_template"

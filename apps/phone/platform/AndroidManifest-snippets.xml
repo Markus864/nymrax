@@ -1,0 +1,29 @@
+<!--
+  Merge into android/app/src/main/AndroidManifest.xml after `flutter create .`
+  1) Permissions: put these inside <manifest>, above <application>.
+  2) Queries: speech_to_text needs the speech-recognition service to be visible.
+  3) Cleartext: ONLY if you will use http:// on your home network. Leave it out for https.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- livekit_client (WebRTC) -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
+    <queries>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <!-- Optional, for http:// on a trusted network only. Add the attribute to the existing <application> tag: -->
+    <!-- <application android:usesCleartextTraffic="true" ... > -->
+
+</manifest>

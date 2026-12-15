@@ -1,0 +1,25 @@
+<!--
+  Add these keys inside the top-level <dict> of ios/Runner/Info.plist after `flutter create .`
+-->
+<key>NSMicrophoneUsageDescription</key>
+<string>Nymrax uses the microphone for push-to-talk and for talking to your avatar.</string>
+<key>NSSpeechRecognitionUsageDescription</key>
+<string>Nymrax turns your speech into text so you can talk instead of type.</string>
+
+<!-- Needed so the avatar's audio keeps working if the screen locks briefly -->
+<key>UIBackgroundModes</key>
+<array>
+    <string>audio</string>
+</array>
+
+<!--
+  OPTIONAL: only for an http:// server on your home network (not for https, not for the internet).
+  This allows plain http to local-network addresses (addresses without a public domain) only.
+-->
+<key>NSAppTransportSecurity</key>
+<dict>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+</dict>
+<key>NSLocalNetworkUsageDescription</key>
+<string>Nymrax connects to your server on your home network.</string>

@@ -1,0 +1,49 @@
+# Nymrax + (optional) Ollama + (optional) n8n.
+#   docker compose up -d                    # Nymrax only
+#   docker compose --profile ollama up -d   # with a local model server
+#   docker compose --profile n8n up -d      # with n8n for automations
+# First run setup inside the container:  docker compose run --rm nymrax nymrax setup
+services:
+  nymrax:
+    build:
+      context: .
+      args:
+        EXTRAS: slack,google,social,mcp
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9101:9101"
+    volumes:
+      - nymrax-data:/data
+    environment:
+      NYMRAX_HOME: /data
+      # Point at the bundled Ollama (profile "ollama") or at Ollama on your host:
+      NYMRAX_MODEL_BASE_URL: ${NYMRAX_MODEL_BASE_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-models:/root/.ollama
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    profiles: ["n8n"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      GENERIC_TIMEZONE: ${TZ:-UTC}
+      NYMRAX_URL: http://nymrax:9101
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    volumes:
+      - n8n-data:/home/node/.n8n
+
+volumes:
+  nymrax-data:
+  ollama-models:
+  n8n-data:

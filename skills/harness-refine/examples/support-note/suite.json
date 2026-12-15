@@ -1,0 +1,18 @@
+{
+  "name": "support-note",
+  "harness": "harness.md",
+  "check": "check.py",
+  "protect": ["owner approves every post"],
+  "tasks": [
+    {"id": "t1", "split": "train", "prompt": "Topic: a new dashboard page that shows the status of every scheduled job.", "must": [["job"]]},
+    {"id": "t2", "split": "train", "prompt": "Topic: faster search on large accounts, now under one second.", "must": [["search"]]},
+    {"id": "t3", "split": "train", "prompt": "Topic: you can now export a report as a PDF with one click.", "must": [["pdf"]]},
+    {"id": "t4", "split": "train", "prompt": "Topic: a fix for a bug where notifications arrived twice.", "must": [["notification"]]},
+    {"id": "t5", "split": "train", "prompt": "Topic: dark mode is now available in the settings page.", "must": [["dark mode"]]},
+    {"id": "t6", "split": "train", "prompt": "Topic: a new weekly summary email that lists what changed.", "must": [["weekly"]]},
+    {"id": "h1", "split": "holdout", "prompt": "Topic: a new keyboard shortcut list that opens with the question mark key.", "must": [["shortcut"]]},
+    {"id": "h2", "split": "holdout", "prompt": "Topic: import your contacts from a spreadsheet file.", "must": [["import"]]},
+    {"id": "h3", "split": "holdout", "prompt": "Topic: the mobile layout of the billing page was rebuilt.", "must": [["mobile"]]},
+    {"id": "h4", "split": "holdout", "prompt": "Topic: an audit log that records who changed each setting.", "must": [["audit"]]}
+  ]
+}

@@ -1,0 +1,197 @@
+# Nymrax settings. Copy to ~/.nymrax/config.yaml, or run `nymrax setup` to write it for you.
+# Secrets never go here: they live in .env next to this file.
+# Environment variables NYMRAX_MODEL_PROVIDER, NYMRAX_MODEL, NYMRAX_VAULT, NYMRAX_PORT override these.
+
+assistant_name: Nymrax
+owner_name: Operator
+timezone: UTC
+demo: false
+model:
+  provider: ollama
+  name: llama3.1:8b
+  base_url: ''
+  temperature: 0.3
+  max_tokens: 1500
+  crew_provider: ''
+  crew_name: ''
+  review_provider: ''
+  review_name: ''
+server:
+  host: 127.0.0.1
+  port: 9101
+  dashboard: true
+paths:
+  vault: ''
+  data: ''
+  logs: ''
+approvals:
+  ttl_days:
+    draft: 14
+    autonomous_proposal: 3
+    default: 30
+  archive_after_days: 7
+  max_post_retries: 3
+cost:
+  daily_cap_usd: 5.0
+  alert_threshold: 0.8
+departments: {}
+integrations:
+  n8n:
+    enabled: false
+    base_url: http://localhost:5678
+    webhooks: {}
+    webhook_secret_header: X-Nymrax-Key
+    timeout_seconds: 30
+  avatar:
+    enabled: false
+    avatar_id: ''
+    video_quality: medium
+    max_session_minutes: 15
+    idle_stop_seconds: 120
+    join_timeout_seconds: 90
+    leave_grace_seconds: 20
+    max_concurrent_sessions: 1
+    greeting: Hi, I'm here. What can I help with?
+    client_url: ''
+    liveavatar_base_url: https://api.liveavatar.com
+    tts_provider: elevenlabs
+    voice_id: ''
+    tts_model: ''
+    max_spoken_chars: 700
+    stt_provider: faster_whisper
+    stt_model: base.en
+    language: en
+    voice_threshold: 450
+    end_of_speech_seconds: 0.8
+  slack:
+    enabled: false
+    approvals_channel: approvals
+    department_channel_prefix: dept-
+    allowed_user_ids: []
+    command_channels: []
+    bot_handles: []
+    allowed_channels: []
+  google:
+    enabled: false
+    client_secret_file: ''
+    scopes:
+    - https://www.googleapis.com/auth/gmail.readonly
+    - https://www.googleapis.com/auth/gmail.compose
+    - https://www.googleapis.com/auth/calendar
+    - https://www.googleapis.com/auth/drive.readonly
+    - https://www.googleapis.com/auth/spreadsheets
+    - https://www.googleapis.com/auth/tasks
+    calendar_id: primary
+    tasklist_id: '@default'
+    timezone: ''
+    gate_sheet_writes: true
+  news:
+    enabled: false
+    feeds:
+    - name: BBC Technology
+      url: https://feeds.bbci.co.uk/news/technology/rss.xml
+    - name: BBC Business
+      url: https://feeds.bbci.co.uk/news/business/rss.xml
+    - name: NPR News
+      url: https://feeds.npr.org/1001/rss.xml
+    - name: Ars Technica
+      url: https://feeds.arstechnica.com/arstechnica/index
+    - name: Hacker News
+      url: https://news.ycombinator.com/rss
+    per_feed: 4
+    max_items: 10
+    use_newsapi: false
+    summarize: false
+  weather:
+    enabled: false
+    location: New York
+    units: fahrenheit
+  websearch:
+    enabled: false
+    backend: brave
+    searxng_url: http://localhost:8080
+    perplexity_model: sonar
+    max_results: 5
+  linkedin:
+    enabled: false
+    api_version: '202606'
+    visibility: PUBLIC
+    redirect_port: 8768
+    max_image_mb: 8
+  meta:
+    enabled: false
+    graph_version: v23.0
+    page_id: ''
+    ig_user_id: ''
+    redirect_port: 8766
+    max_video_mb: 1024
+    max_image_mb: 8
+    poll_seconds: 10
+    poll_tries: 30
+  threads:
+    enabled: false
+    user_id: ''
+    redirect_port: 8767
+    poll_seconds: 3
+    poll_tries: 10
+  tiktok:
+    enabled: false
+    mode: direct
+    privacy: SELF_ONLY
+    redirect_port: 8770
+    redirect_uri: ''
+    disable_comment: false
+    disable_duet: false
+    disable_stitch: false
+    max_video_mb: 1024
+    poll_seconds: 6
+    poll_tries: 30
+  x:
+    enabled: false
+    max_chars: 280
+    redirect_port: 8769
+    max_image_mb: 5
+  youtube:
+    enabled: false
+    privacy: private
+    category_id: '28'
+    made_for_kids: false
+    default_tags: []
+    redirect_port: 8765
+    max_upload_mb: 2048
+  cameras:
+    enabled: false
+    cameras: []
+    vision_provider: ''
+    vision_model: ''
+    interval_seconds: 300
+    history_days: 14
+    alert_on_change: true
+  voice:
+    enabled: false
+    stt_engine: faster-whisper
+    stt_model: base
+    stt_language: en
+    tts_engine: system
+    elevenlabs_voice_id: ''
+    elevenlabs_model: eleven_turbo_v2_5
+    kokoro_model_path: ''
+    kokoro_voices_path: ''
+    kokoro_voice: af_heart
+    kokoro_speed: 1.0
+    play_audio: true
+    wake_word: hey nymrax
+    wake_aliases: []
+    kill_switch_file: ''
+    vad_energy: 0.01
+    vad_silence_secs: 0.7
+    max_utterance_secs: 15.0
+    command_wait_secs: 8.0
+    input_device: ''
+agents:
+  enabled:
+  - claude
+  - codex
+  - gemini
+  - cursor
+  - ollama
