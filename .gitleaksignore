@@ -1,0 +1,6 @@
+# Known false positives in the first commit: the published X/Twitter OAuth 1.0a signing example
+# (public documentation values) and a made-up test value. Later commits mark them with gitleaks:allow.
+f9f1c304e4fc3f07adbb75a2f1d54032fda9ef2e:tests/test_safety.py:generic-api-key:145
+f9f1c304e4fc3f07adbb75a2f1d54032fda9ef2e:tests/test_social.py:generic-api-key:257
+f9f1c304e4fc3f07adbb75a2f1d54032fda9ef2e:tests/test_social.py:generic-api-key:258
+f9f1c304e4fc3f07adbb75a2f1d54032fda9ef2e:tests/test_social.py:generic-api-key:259
