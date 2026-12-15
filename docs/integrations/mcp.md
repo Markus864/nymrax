@@ -23,9 +23,13 @@ python -m nymrax.mcp_server
 * `list_approvals()`: requests waiting for you.
 * `vault_search(query)`, `vault_read(path)`: your notes. Read-only, and paths cannot leave the vault.
 * `run_department(dept, goal)`: give a job to a department. Its permission tier still applies.
-* Every enabled tool that does not need approval, by its own name (weather, news, web_search, n8n_list_workflows ...).
+* Every enabled tool that only reads, by its own name (weather, news, web_search, n8n_list_workflows ...).
 * Every tool that does something outward, as `request_<name>`. Calling it only files an approval request. Nothing
   happens until you approve it in the dashboard, Slack or the terminal. A connected app can never approve for you.
+* Tools that change something without always asking (saving a draft, `remember`, `n8n_trigger`, `slack_post_message`,
+  calendar and file changes) are not offered at all, and neither are owner-only tools (coding agents, billed avatar sessions).
+* `run_department` runs at "propose" at most. Arguments are checked against each tool's schema.
+* With `memory.send_to_cloud: false`, `vault_search` and `vault_read` refuse, since the client is usually a cloud model.
 
 ## Client setup
 

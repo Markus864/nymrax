@@ -30,7 +30,7 @@ def todoist_list() -> str:
     ...
 
 @tool("todoist_delete", "Delete a task. Args: task_id.", integration="todoist")
-@requires_approval("delete_data", summary="Delete Todoist task {task_id}")
+@requires_approval("delete_data", summary=lambda task_id, **_: f"Delete Todoist task {task_id}")
 def todoist_delete(task_id: str) -> dict:
     ...
 

@@ -23,6 +23,12 @@ def _gated_test_action(text: str) -> str:
     return "sent " + text
 
 
+@gate.requires_approval("other", summary=lambda text, **_: f"Test other: {text}")
+def _gated_low_risk(text: str) -> str:
+    CALLS.append(text)
+    return "did " + text
+
+
 def test_integration_fields():
     i = slack.INTEGRATION
     assert i.name == "slack" and i.category == "chat" and i.pip_extra == "slack"
@@ -37,16 +43,16 @@ def test_integration_fields():
 
 def test_post_message_demo_not_gated():
     t = tools.get("slack_post_message")
-    assert t is not None and not t.outward
+    assert t is not None and not t.outward  # the tool itself decides: owner channels at once, others filed
     out = slack.post_message("#general", "hello", thread_ts="1.2")
     assert out["ok"] and out["demo"] and out["channel"] == "general" and out["thread_ts"] == "1.2"
 
 
-def test_model_tool_only_posts_to_nymrax_channels():
-    refused = tools.get("slack_post_message")("#random-coworkers", "hi")
-    assert refused["ok"] is False
+def test_model_tool_posts_instantly_only_to_own_channels():
     assert tools.get("slack_post_message")("#approvals", "hi")["ok"]
-    assert tools.get("slack_post_message")("#dept-marketing", "hi")["ok"]
+    for channel in ("#random-coworkers", "#dept-marketing"):
+        filed = tools.get("slack_post_message")(channel, "hi")
+        assert filed["status"] == "pending_approval", channel  # anywhere else waits for the owner
 
 
 def test_department_channel():
@@ -59,7 +65,7 @@ def test_health_via_check_in_demo():
 
 def test_announce_and_approve_by_reaction():
     CALLS.clear()
-    res = _gated_test_action("hi")
+    res = _gated_low_risk("hi")
     assert res["status"] == "pending_approval"
     rec = queue.get(res["queue_id"])
     ann = slack.announce_approval(rec)
@@ -74,12 +80,27 @@ def test_announce_and_approve_by_reaction():
     assert notes and "Approved" in notes[0]
 
 
+def test_high_risk_reaction_needs_confirm_reply():
+    CALLS.clear()
+    res = _gated_test_action("hi")  # send_message is a confirm kind by default
+    rec = queue.get(res["queue_id"])
+    ann = slack.announce_approval(rec)
+    ev = {"user": "U1", "reaction": "white_check_mark",
+          "item": {"type": "message", "channel": ann["channel"], "ts": ann["ts"]}}
+    notes = []
+    out = slack.handle_reaction(ev, reply=lambda c, t, x: notes.append(x), allowed=lambda u: u == "U1")
+    assert not out["handled"] and CALLS == [] and queue.get(rec.queue_id).status == queue.PENDING
+    assert any("CONFIRM" in n for n in notes)
+    out = slack.handle_reaction(ev, allowed=lambda u: u == "U1", confirmed=lambda c, t, q: q == rec.queue_id)
+    assert out["handled"] and CALLS == ["hi"]
+
+
 def test_reject_by_reaction_does_not_run():
     CALLS.clear()
     res = _gated_test_action("nope")
     ann = slack.announce_approval(queue.get(res["queue_id"]))
     ev = {"user": "U1", "reaction": "-1", "item": {"type": "message", "channel": ann["channel"], "ts": ann["ts"]}}
-    out = slack.handle_reaction(ev)
+    out = slack.handle_reaction(ev, allowed=lambda u: True)
     assert out["decision"] == "reject" and CALLS == []
     assert queue.get(res["queue_id"]).status == queue.REJECTED
 
@@ -90,9 +111,9 @@ def test_reaction_ignored_cases():
     item = {"type": "message", "channel": ann["channel"], "ts": ann["ts"]}
     assert not slack.handle_reaction({"user": "U2", "reaction": "x", "item": item}, allowed=lambda u: False)["handled"]
     assert not slack.handle_reaction({"user": "B1", "reaction": "x", "item": item}, bot_id="B1")["handled"]
-    assert not slack.handle_reaction({"user": "U1", "reaction": "tada", "item": item})["handled"]
+    assert not slack.handle_reaction({"user": "U1", "reaction": "tada", "item": item}, allowed=lambda u: True)["handled"]
     other = {"type": "message", "channel": "C9", "ts": "9.9"}
-    assert not slack.handle_reaction({"user": "U1", "reaction": "x", "item": other})["handled"]
+    assert not slack.handle_reaction({"user": "U1", "reaction": "x", "item": other}, allowed=lambda u: True)["handled"]
     assert queue.get(res["queue_id"]).status == queue.PENDING
 
 

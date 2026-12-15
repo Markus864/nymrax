@@ -142,7 +142,9 @@ def cmd_setup(args: argparse.Namespace) -> int:
                     env[sec.env] = val
 
     if not config.secret("NYMRAX_API_TOKEN"):
-        env["NYMRAX_API_TOKEN"] = secrets.token_urlsafe(32)
+        env["NYMRAX_API_TOKEN"] = secrets.token_urlsafe(32)   # for clients: n8n, apps, scripts (ask only)
+    if not config.secret("NYMRAX_OWNER_TOKEN"):
+        env["NYMRAX_OWNER_TOKEN"] = secrets.token_urlsafe(32)  # for you: the dashboard asks for this one
     if env:
         config.write_env(env)
     path = config.save(s)
@@ -186,8 +188,16 @@ def _doctor_rows() -> list[tuple[str, str, str]]:
                 rows.append((BAD, "Model", f"{p}/{s.get('model.name')}: {exc}"))
     rows.append((OK if (s.vault_dir / "07-Agent-Memory" / "PROFILE.md").exists() else WARN, "Vault",
                  str(s.vault_dir) if (s.vault_dir / "07-Agent-Memory").exists() else "starter notes missing: run setup"))
-    rows.append((OK if config.secret("NYMRAX_API_TOKEN") else WARN, "API token",
-                 "set" if config.secret("NYMRAX_API_TOKEN") else "not set: server only accepts local calls"))
+    api_t, owner_t = config.secret("NYMRAX_API_TOKEN"), config.secret("NYMRAX_OWNER_TOKEN")
+    rows.append((OK if api_t else WARN, "API token",
+                 "set (clients can ask and file requests, never approve)" if api_t
+                 else "not set: server only accepts local calls, which can ask but never approve"))
+    if api_t and api_t == owner_t:
+        rows.append((BAD, "Owner token", "same value as the API token: the server refuses to start. Make them different"))
+    else:
+        rows.append((OK if owner_t else WARN, "Owner token",
+                     "set (the dashboard asks for this one to approve)" if owner_t
+                     else "not set: nothing over HTTP can approve; run setup, or approve in the terminal or Slack"))
     for integ in base.all_integrations():
         if integ.category == "unknown":
             rows.append((BAD, f"  {integ.name}", integ.description))
@@ -232,7 +242,8 @@ def cmd_checklist(args: argparse.Namespace) -> int:
         lines.append(f"- {tick(shutil.which('ollama') is not None or info.name != 'ollama')} {info.label} installed"
                      f"{' (' + info.signup_url + ')' if info.signup_url else ''}")
     lines.append(f"- {tick((s.vault_dir / '07-Agent-Memory' / 'PROFILE.md').exists())} Vault created and PROFILE.md filled in")
-    lines.append(f"- {tick(bool(config.secret('NYMRAX_API_TOKEN')))} API token set")
+    lines.append(f"- {tick(bool(config.secret('NYMRAX_API_TOKEN')))} API token set (for n8n, apps, scripts)")
+    lines.append(f"- {tick(bool(config.secret('NYMRAX_OWNER_TOKEN')))} Owner token set (the dashboard approves with it)")
     lines += ["", "## Integrations you turned on", ""]
     any_on = False
     for integ in base.all_integrations():
@@ -382,7 +393,9 @@ def cmd_mcp(args: argparse.Namespace) -> int:
 
 def cmd_run(args: argparse.Namespace) -> int:
     funcs = {"slack": ("slack", "run_listener"), "voice": ("voice", "run_voice_loop"),
-             "cameras": ("cameras", "run_camera_watch"), "avatar": ("avatar", "run_avatar_agent")}
+             "cameras": ("cameras", "run_camera_watch"), "avatar": ("avatar", "run_avatar_agent"),
+             "telegram": ("telegram", "run_listener"), "youtube_comments": ("youtube_comments", "run_loop"),
+             "camera-listener": ("camera_listener", "run_camera_listener")}
     if args.service not in funcs:
         print(f"Run one of: {', '.join(funcs)}")
         return 1
@@ -390,6 +403,62 @@ def cmd_run(args: argparse.Namespace) -> int:
     mod = __import__(f"nymrax.integrations.{module}", fromlist=[func])
     getattr(mod, func)()
     return 0
+
+
+# ------------------------------------------------------------------ memory / briefing / crews
+def cmd_memory(args: argparse.Namespace) -> int:
+    from .memory import conversation, neural, preferences
+
+    if args.action == "index":
+        print(json.dumps(neural.build_index(force=args.full), indent=2, default=str))
+    elif args.action == "stats":
+        print(json.dumps(neural.index_stats() or {"index": "not built yet: run `nymrax memory index`"},
+                         indent=2, default=str))
+    elif args.action == "search":
+        for hit in neural.search(args.query, limit=8):
+            print(f"{hit['score']:.3f}  {hit['path']}\n    {hit['text'][:200]}")
+    elif args.action == "distill":
+        from . import models
+        out = conversation.distill_profile(days=args.days, narrator=lambda system, user: models.chat(
+            user, system=system, purpose="crew", agent_id="agent_ops.memory"))
+        print(out or "Nothing new to distill.")
+    elif args.action == "export":
+        print(preferences.export_markdown())
+    return 0
+
+
+def cmd_brief(args: argparse.Namespace) -> int:
+    from .work import briefing
+
+    res = briefing.morning_digest() if args.digest else briefing.morning_brief()
+    print(res["answer"])
+    return 0 if res.get("ok") else 1
+
+
+def cmd_social(args: argparse.Namespace) -> int:
+    from .social import jobs, post_queue, publisher, replies, slot_book, stats, voice_learning
+
+    actions = {
+        "status": lambda: {"queue": post_queue.counts(),
+                           "upcoming": slot_book.upcoming(hours=48), "today": slot_book.day_report()},
+        "fill": post_queue.fill, "plan": slot_book.ensure_planned, "publish": publisher.publish_due,
+        "stats": stats.collect, "voice": voice_learning.synth, "replies": replies.run_once,
+        "seed": jobs.install_seeds,
+    }
+    print(json.dumps(actions[args.action](), indent=2, default=str))
+    return 0
+
+
+def cmd_crew(args: argparse.Namespace) -> int:
+    from .departments import crew
+
+    goal = " ".join(args.goal)
+    res = crew.ask_chief_of_staff(goal) if args.dept == "cos" else crew.run_department(args.dept, goal, tier=args.tier)
+    print(res.get("answer") or res.get("error"))
+    for k in ("engine", "tools", "saved_to", "queue_id", "seconds"):
+        if res.get(k):
+            print(f"[{k}] {res[k]}")
+    return 0 if res.get("ok") else 1
 
 
 # ------------------------------------------------------------------ approvals / work / agents
@@ -433,8 +502,9 @@ def cmd_work(args: argparse.Namespace) -> int:
             sched = i["schedule"] or i["trigger_kind"]
             print(f"#{i['id']:<4} {i['status']:9} {i['dept']:16} {sched:22} {i['title']}")
     elif a == "add":
-        item_id = queue.enqueue(dept=args.dept, goal=" ".join(args.goal), tier=args.tier,
-                                trigger_kind="scheduled" if args.schedule else "manual", schedule=args.schedule)
+        item_id = queue.enqueue(dept=args.dept, goal=" ".join(args.goal) or (args.kind or ""), tier=args.tier,
+                                trigger_kind="scheduled" if args.schedule else "manual", schedule=args.schedule,
+                                **({"meta": {"kind": args.kind}} if args.kind else {}))
         print(f"Added job #{item_id}.")
     elif a == "tick":
         for r in dispatcher.tick():
@@ -519,15 +589,39 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--dept", default="executive")
     w.add_argument("--tier", default="readonly")
     w.add_argument("--schedule")
+    w.add_argument("--kind", help="run a registered job kind instead of the department crew")
     w.add_argument("--id")
     w.add_argument("goal", nargs="*")
     w.set_defaults(func=cmd_work)
     sub.add_parser("agents").set_defaults(func=cmd_agents)
+    mem = sub.add_parser("memory", help="vector index, search, conversation distill, preferences")
+    mem.add_argument("action", choices=["index", "stats", "search", "distill", "export"])
+    mem.add_argument("query", nargs="?", default="")
+    mem.add_argument("--full", action="store_true", help="index: rebuild everything")
+    mem.add_argument("--days", type=int, default=1, help="distill: how many days of conversations")
+    mem.set_defaults(func=cmd_memory)
+    br = sub.add_parser("brief", help="run the morning briefing graph now (posts to Slack)")
+    br.add_argument("--digest", action="store_true", help="fact-only digest, no model")
+    br.set_defaults(func=cmd_brief)
+    so = sub.add_parser("social", help="social pipeline: queue, slots, publish, stats, voice, replies")
+    so.add_argument("action", choices=["status", "fill", "plan", "publish", "stats", "voice", "replies", "seed"])
+    so.set_defaults(func=cmd_social)
+    cw = sub.add_parser("crew", help="run a department crew (CrewAI) on a goal")
+    cw.add_argument("dept", help="department key, or 'cos' for the hierarchical chief of staff")
+    cw.add_argument("goal", nargs="+")
+    cw.add_argument("--tier", choices=["readonly", "propose", "execute"])
+    cw.set_defaults(func=cmd_crew)
     sub.add_parser("demo").set_defaults(func=cmd_demo)
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):  # Windows consoles default to a code page without emoji
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):

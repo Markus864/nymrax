@@ -57,8 +57,8 @@
 <div id="connect" hidden>
   <div class="card">
     <h3>Connect to your Nymrax</h3>
-    <p>Paste your API token. It is the <code>NYMRAX_API_TOKEN</code> line in the <code>.env</code> file in your Nymrax folder (<code>~/.nymrax/.env</code> unless you changed it). It stays in this browser only.</p>
-    <form id="connectForm"><input id="tokenInput" type="password" placeholder="NYMRAX_API_TOKEN" autocomplete="off"><button>Connect</button></form>
+    <p>Paste your <b>owner</b> token. It is the <code>NYMRAX_OWNER_TOKEN</code> line in the <code>.env</code> file in your Nymrax folder (<code>~/.nymrax/.env</code> unless you changed it). It stays in this browser only. The <code>NYMRAX_API_TOKEN</code> also connects, but read-only: it cannot approve anything.</p>
+    <form id="connectForm"><input id="tokenInput" type="password" placeholder="NYMRAX_OWNER_TOKEN" autocomplete="off"><button>Connect</button></form>
     <div class="err" id="connectErr"></div>
   </div>
 </div>
@@ -70,7 +70,10 @@
   </section>
   <section>
     <h2>Waiting for your OK <span id="pcount" class="pill">0</span></h2>
+    <div id="notice" class="muted" role="status" style="color:var(--bad);margin-bottom:8px"></div>
     <div id="approvals" class="muted">Nothing waiting.</div>
+    <h2 style="margin-top:14px">Approved, but did not run</h2>
+    <div id="stuck" class="muted">None.</div>
   </section>
   <section>
     <h2>Today</h2>
@@ -94,11 +97,15 @@ async function api(path, opts = {}) {
     throw new Error('unauthorized');
   }
   $('#connect').hidden = true;
-  return r.json();
+  let body;
+  try { body = await r.json(); } catch (e) { throw new Error('the server sent something that was not JSON (HTTP ' + r.status + ')'); }
+  if (!r.ok && !body.error) body.error = 'HTTP ' + r.status;
+  return body;
 }
 function showConnect(msg) { $('#connect').hidden = false; $('#connectErr').textContent = msg || ''; $('#tokenInput').focus(); }
 $('#connectForm').onsubmit = e => { e.preventDefault(); localStorage.setItem('nymrax_token', $('#tokenInput').value.trim()); $('#connect').hidden = true; refresh(); };
-function esc(s) { return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function notice(msg) { $('#notice').textContent = msg || ''; }
 function add(cls, text, meta) {
   const d = document.createElement('div'); d.className = 'msg ' + cls; d.textContent = text;
   if (meta) { const m = document.createElement('div'); m.className = 'meta'; m.textContent = meta; d.appendChild(m); }
@@ -107,14 +114,25 @@ function add(cls, text, meta) {
 $('#ask').onsubmit = async e => {
   e.preventDefault(); const text = $('#q').value.trim(); if (!text) return;
   $('#q').value = ''; const h = $('#hint'); if (h) h.remove(); add('me', text);
-  try { const r = await api('/ask', {method:'POST', body: JSON.stringify({text, surface:'dashboard', session:'dashboard'})});
+  try { const r = await api('/ask', {method:'POST', body: JSON.stringify({text, session:'dashboard'})});
         add('ai', r.answer || r.error, `${r.route || ''} ${r.tool || r.dept || ''} · ${r.seconds ?? ''}s`); refresh(); }
   catch (err) { add('ai', 'Error: ' + err.message); }
 };
 async function decide(id, verb) {
   const reason = verb === 'reject' ? (prompt('Reason (optional)') || '') : '';
-  await api(`/approvals/${id}/${verb}`, {method:'POST', body: JSON.stringify({reason})}); refresh();
+  try {
+    const r = await api(`/approvals/${encodeURIComponent(id)}/${verb}`, {method:'POST', body: JSON.stringify({reason})});
+    if (r.error) notice(`${verb} ${id} failed: ${r.error}`);
+    else if (verb === 'approve' && r.execution && r.execution.ok === false) notice(`Approved ${id}, but it did NOT run: ${r.execution.error}`);
+    else notice('');
+  } catch (err) { notice(`${verb} ${id} failed: ${err.message}`); }
+  refresh();
 }
+// IDs and text come from request files, so they are only ever put in the page as text or data- attributes.
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-act]');
+  if (b) decide(b.dataset.id, b.dataset.act);
+});
 async function refresh() {
   try {
     const s = await api('/status');
@@ -124,16 +142,20 @@ async function refresh() {
     $('#spend').textContent = '$' + (s.spend.total_usd || 0).toFixed(2);
     $('#depts').innerHTML = s.departments.map(d => `<div class="chip">${esc(d.label)}<div class="muted">${esc(d.tier)}</div></div>`).join('');
     $('#integ').innerHTML = s.integrations.map(i => `<div class="chip"><span class="dot ${i.enabled?'on':''}"></span>${esc(i.label)}</div>`).join('');
+    const isOwner = s.role === 'owner';
     const a = await api('/approvals');
     $('#pcount').textContent = a.pending.length;
     $('#approvals').innerHTML = a.pending.length ? a.pending.map(r => `
       <div class="row"><div><div>${esc(r.summary)}</div><div class="muted">${esc(r.action_kind)} · ${esc(r.requested_by)} · ${esc(r.queue_id)}</div>
       ${(r.evidence||[]).filter(e=>e.kind==='review').map(e=>`<div class="muted">review: ${esc(e.verdict)} – ${esc(e.notes)}</div>`).join('')}
-      ${r.payload && r.payload.args ? `<details><summary class="muted">exactly what will run</summary><pre style="white-space:pre-wrap;font-size:12px;margin:6px 0 0">${esc(JSON.stringify(r.payload.args, null, 2))}</pre></details>` : ''}</div>
-      <div style="display:flex;gap:6px;align-items:flex-start"><button onclick="decide('${r.queue_id}','approve')">Approve</button>
-      <button class="bad" onclick="decide('${r.queue_id}','reject')">Reject</button></div></div>`).join('') : 'Nothing waiting.';
+      ${r.payload && r.payload.args ? `<details><summary class="muted">exactly what will run</summary><pre style="white-space:pre-wrap;font-size:12px;margin:6px 0 0">${esc(JSON.stringify(r.payload.args, null, 2))}</pre></details>` : ''}
+      ${r.payload && r.payload.media ? `<div class="muted">files (locked by hash): ${esc(Object.entries(r.payload.media).map(([k, v]) => `${k}: ${v.path} sha256 ${String(v.sha256).slice(0, 12)}`).join('; '))}</div>` : ''}</div>
+      ${isOwner ? `<div style="display:flex;gap:6px;align-items:flex-start"><button data-act="approve" data-id="${esc(r.queue_id)}">Approve</button>
+      <button class="bad" data-act="reject" data-id="${esc(r.queue_id)}">Reject</button></div>` : '<div class="muted">owner token needed</div>'}</div>`).join('') : 'Nothing waiting.';
+    const stuck = a.recent.filter(r => r.status === 'approved' && r.has_action && !r.executed);
+    $('#stuck').innerHTML = stuck.length ? stuck.map(r => `<div class="row"><div>${esc(r.summary)}<div class="muted">${esc(r.queue_id)} · tried ${esc(r.attempts)} time(s) · run <code>nymrax approvals retry ${esc(r.queue_id)}</code> after fixing the cause</div></div></div>`).join('') : 'None.';
     const w = await api('/work'); $('#jobs').textContent = w.items.filter(i => i.schedule).length;
-  } catch (e) { /* shown via token button */ }
+  } catch (e) { if (e.message !== 'unauthorized') notice('Could not refresh: ' + e.message); }
 }
 $('#tokenBtn').onclick = () => showConnect('');
 refresh(); setInterval(refresh, 15000);

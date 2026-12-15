@@ -8,14 +8,14 @@ $Extras = $env:NYMRAX_EXTRAS
 function Have($cmd) { $null -ne (Get-Command $cmd -ErrorAction SilentlyContinue) }
 
 $Py = $null
-foreach ($c in @("py -3.12", "py -3.11", "py -3.10", "python")) {
+foreach ($c in @("py -3.13", "py -3.12", "py -3.11", "python")) {
     $parts = $c.Split(" ")
     if (Have $parts[0]) {
-        & $parts[0] $parts[1..9] -c "import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)" 2>$null
+        & $parts[0] $parts[1..9] -c "import sys; sys.exit(0 if (3,11) <= sys.version_info < (3,14) else 1)" 2>$null
         if ($LASTEXITCODE -eq 0) { $Py = $parts; break }
     }
 }
-if (-not $Py) { Write-Host "Python 3.10+ is required: https://www.python.org/downloads/"; exit 1 }
+if (-not $Py) { Write-Host "Python 3.11 to 3.13 is required: https://www.python.org/downloads/"; exit 1 }
 if (-not (Have "git")) { Write-Host "git is required: https://git-scm.com/download/win"; exit 1 }
 
 if (Test-Path (Join-Path $Dest ".git")) { Write-Host "==> Updating $Dest"; git -C $Dest pull --ff-only }

@@ -1,6 +1,6 @@
 # Install
 
-Nymrax needs **Python 3.10 or newer** and about 1 GB of disk. A local model through Ollama needs
+Nymrax needs **Python 3.11, 3.12 or 3.13** and about 1 GB of disk. A local model through Ollama needs
 more (4-8 GB per model) and runs best with a GPU; a cloud model needs only an API key.
 
 ## One command
@@ -58,7 +58,7 @@ Data lives in the `nymrax-data` volume (`/data` inside the container). The API l
 
 !!! warning "Behind a reverse proxy, always set a token"
     A proxy on the same machine makes every visitor look local. `nymrax setup` creates
-    `NYMRAX_API_TOKEN` for you; keep it set whenever anything forwards traffic to Nymrax.
+    `NYMRAX_API_TOKEN` and `NYMRAX_OWNER_TOKEN` for you; keep it set whenever anything forwards traffic to Nymrax.
 
 ## Run it all the time
 

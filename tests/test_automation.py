@@ -66,7 +66,7 @@ def test_n8n_gated_tools_pending():
 
 def test_n8n_trigger_safe_and_unsafe(tmp_path, monkeypatch):
     _live(monkeypatch, tmp_path, {"n8n": {"enabled": True, "webhooks": {
-        "ask-nymrax": {"path": "ask-nymrax", "safe": True}, "sync": {"url": "https://n8n.example.com/webhook/sync"}}}})
+        "ask-nymrax": {"path": "ask-nymrax", "safe": True, "read_only": True}, "sync": {"url": "https://n8n.example.com/webhook/sync"}}}})
     monkeypatch.setenv("N8N_WEBHOOK_SECRET", "s3cret")
     seen = {}
 

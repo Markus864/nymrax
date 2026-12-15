@@ -258,7 +258,7 @@ def test_oauth1_matches_published_example(monkeypatch):
         token="370773112-GmHxMAgYyLbNEtIKZeRNFsMKPR9EyMZeS9weJAEb",  # gitleaks:allow
         token_secret="LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE",  # gitleaks:allow
         params={"status": "Hello Ladies + Gentlemen, a signed OAuth request!"})
-    assert 'oauth_signature="hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D"' in header
+    assert 'oauth_signature="hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D"' in header  # gitleaks:allow
 
 
 def test_request_retries_then_fails_without_leaking(monkeypatch):

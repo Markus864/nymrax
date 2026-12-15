@@ -55,8 +55,14 @@ DEFAULTS: dict[str, Any] = {
     "departments": {},  # per-department overrides, see departments/registry.py
     "integrations": {},  # per-integration settings, see integrations/*
     "agents": {
-        # CLI coding agents Nymrax may delegate to ("ask claude to ...").
+        # CLI coding agents Nymrax may delegate to ("ask claude to ..."). An empty list means none.
         "enabled": ["claude", "codex", "gemini", "cursor", "ollama"],
+    },
+    "memory": {
+        # False: notes from your vault (profile, rules, search hits, past conversations) are never put
+        # into a prompt that goes to a cloud model. Local models (Ollama, or an OpenAI-compatible
+        # server on this machine) still get them.
+        "send_to_cloud": True,
     },
 }
 

@@ -27,8 +27,9 @@ def test_integration_fields():
     assert callable(g.health) and callable(g.authorize) and callable(g.nymrax_google_auth)
 
 
-def test_read_tools_demo():
+def test_read_tools_demo(monkeypatch):
     g = _g()
+    monkeypatch.setattr(g, "_cfg", lambda: {"gate_sheet_writes": False})
     assert "demo" in g.gmail_search("is:unread", 2)
     assert "Subject:" in g.gmail_read("demo1")
     assert g.gmail_draft("a@example.com", "Hi", "Body")["status"] == "drafted"
@@ -63,13 +64,24 @@ def test_sheets_append_gate_option(monkeypatch):
     assert g.sheets_append("abc", "Sheet1!A:B", [["x"]])["status"] == "pending_approval"
 
 
-def test_all_tools_registered_and_only_send_flagged():
+def test_all_tools_registered_and_gated_set():
     _g()
     mine = {t.name: t for t in tools.all_tools() if t.integration == "google"}
-    assert set(mine) == {"gmail_search", "gmail_read", "gmail_draft", "gmail_send", "calendar_list",
-                         "calendar_create", "drive_search", "sheets_read", "sheets_append", "tasks_list",
-                         "tasks_add"}
-    assert [n for n, t in mine.items() if t.outward] == ["gmail_send"]
+    assert set(mine) == {
+        "gmail_search", "gmail_read", "gmail_summarize", "gmail_draft", "gmail_draft_reply", "gmail_send",
+        "calendar_list", "calendar_next_meeting", "calendar_create", "calendar_create_nl", "calendar_delete",
+        "drive_search", "drive_list_folder", "drive_read", "drive_write_text", "drive_upload", "drive_rename",
+        "drive_delete", "sheets_read", "sheets_append", "tasks_list", "tasks_add", "tasks_complete",
+        "tasks_uncomplete", "tasks_delete", "tasks_clear_completed"}
+    assert {n for n, t in mine.items() if t.outward} == {
+        "gmail_send", "calendar_delete", "drive_delete", "tasks_delete", "tasks_clear_completed"}
+    ungated_writes = {"calendar_create", "calendar_create_nl", "gmail_draft", "gmail_draft_reply", "tasks_add",
+                      "tasks_complete", "tasks_uncomplete", "drive_write_text", "drive_upload", "drive_rename",
+                      "sheets_append"}
+    assert {n for n, t in mine.items() if t.writes} >= ungated_writes
+    reads = {n for n, t in mine.items() if tools.is_read_only(t)}
+    assert {"gmail_search", "gmail_read", "gmail_summarize", "calendar_list", "calendar_next_meeting",
+            "drive_search", "drive_list_folder", "drive_read", "sheets_read", "tasks_list"} <= reads
 
 
 @pytest.mark.parametrize("text,name", [

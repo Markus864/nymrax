@@ -5,17 +5,19 @@ trigger (``scheduled`` | ``event`` | ``manual``). Scheduled items carry a
 ``schedule`` spec and are put back to ``pending`` after each run:
 
 * ``every:<seconds>``        e.g. ``every:3600``
-* ``daily@HH:MM``            local time, e.g. ``daily@08:30``
-* ``weekly@<dow>@HH:MM``     e.g. ``weekly@mon@05:00``
+* ``daily@HH:MM``            in the ``timezone`` from config.yaml (this computer's zone if it is
+                             empty or unknown), e.g. ``daily@08:30``
+* ``weekly@<dow>@HH:MM``     same zone, e.g. ``weekly@mon@05:00``
 
 This module only stores items. :mod:`nymrax.work.dispatcher` runs them.
 """
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, tzinfo
 from typing import Any, Optional
 
 from .. import config
@@ -62,12 +64,29 @@ def _row(r: sqlite3.Row) -> dict[str, Any]:
     return d
 
 
+log = logging.getLogger("nymrax.work")
+
+
+def _zone() -> Optional[tzinfo]:
+    """The owner's ``timezone`` (IANA name), or None for this computer's own zone."""
+    name = str(config.load().get("timezone") or "").strip()
+    if not name:
+        return None
+    try:
+        from zoneinfo import ZoneInfo
+
+        return ZoneInfo(name)
+    except Exception:  # noqa: BLE001 - unknown name, or no tz database installed (pip install tzdata)
+        log.warning("timezone %r is not usable here; schedules use this computer's zone", name)
+        return None
+
+
 def next_due(spec: Optional[str], *, now: Optional[float] = None) -> Optional[float]:
     if not spec:
         return None
     now = time.time() if now is None else now
     spec = spec.strip().lower()
-    base = datetime.fromtimestamp(now)
+    base = datetime.fromtimestamp(now, _zone())
     try:
         if spec.startswith("every:"):
             return now + max(60.0, float(spec.split(":", 1)[1]))

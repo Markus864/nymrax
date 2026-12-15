@@ -10,17 +10,25 @@ Read this whole file before you change anything.
 
 ## What Nymrax is (60-second tour)
 
-- `src/nymrax/router/core.py` - the front door. Every surface (terminal, dashboard, Slack, voice,
-  avatar, phone, n8n, MCP) calls `handle(text)`. Routing is deterministic first (approval
-  commands, "ask <agent> to ...", "dept: goal", regex tool triggers) and only then a model.
+- `src/nymrax/router/core.py` - the front door. Every surface (terminal, dashboard, Slack,
+  Telegram, voice, avatar, phone, n8n, MCP, the OpenAI-compatible API) calls `handle(text)`.
+  Routing is deterministic first (approval commands, "ask <agent> to ...", "dept: goal", regex
+  tool triggers) and only then the planner.
+- `src/nymrax/planner/` - a LangGraph agent loop: LangChain native tool calling over every
+  enabled tool, argument validation, corrective tool messages, SqliteSaver sessions.
 - `src/nymrax/models/` - one `chat()` for Ollama, Anthropic, OpenAI, Gemini, OpenRouter, any
   OpenAI-compatible server, and a demo provider.
-- `src/nymrax/departments/` - eleven departments with permission tiers (execute / propose /
-  readonly) and fixed team pipelines.
+- `src/nymrax/departments/` - eleven departments, each a CrewAI crew (`crewai_runtime.py`,
+  `crew.py`) with its own tools and a permission tier (execute / propose / readonly) that decides
+  which tools it can call. Plus a hierarchical chief of staff crew.
 - `src/nymrax/approvals/` - the approve-first gate. Anything outward (post, send, spend, delete,
   push) becomes a request the owner approves. Posts are reviewed by a second model first.
-- `src/nymrax/work/` - scheduled jobs (morning briefing, weekly review, anything they add).
-- `src/nymrax/memory/vault.py` - long-term memory in a markdown vault (Obsidian-compatible).
+- `src/nymrax/work/` - scheduled jobs and job kinds; `briefing.py` is the LangGraph morning
+  brief that posts to Slack.
+- `src/nymrax/memory/` - the markdown vault (Obsidian-compatible), hybrid RAG index
+  (`neural.py`), conversation memory and remembered preferences.
+- `src/nymrax/toolschema.py`, `langchain_tools.py` - tool argument schemas and the LangChain
+  bridge; `departments/crewai_runtime.py` holds the CrewAI bridge.
 - `src/nymrax/integrations/` - one module per service. Each declares its secrets, Python extra,
   software, settings and docs page in an `INTEGRATION` object, plus `health()` and tools.
 - `src/nymrax/agents/mesh.py` - hands coding work to CLI agents installed on the machine.
@@ -66,7 +74,7 @@ machine they named plus what this repo offers. For each: **used for what**, or *
 why**. Re-check this table at the end and tell them about anything dropped.
 
 ### 3. Install
-- Python 3.10+. Then from the repo root: `pip install -e ".[<extras>]"` with the extras their
+- Python 3.11 to 3.13. Then from the repo root: `pip install -e ".[<extras>]"` with the extras their
   integrations need (`slack`, `google`, `voice`, `vision`, `avatar`, `social`, `mcp`, or `all`).
 - System software their choices need: Ollama, ffmpeg, PortAudio, Docker, n8n (see each docs page).
 - Or use Docker: `docker compose up -d` (see `docs/install.md`).
@@ -92,6 +100,9 @@ Everyone's setup is different. When they use something Nymrax does not cover yet
   `router.core.handle()` and replies, modeled on `integrations/slack.py`.
 - New department or daily job -> `config.yaml` `departments:` block, `nymrax work add`.
 - Different memory tool (Notion, Logseq) -> adapt `memory/vault.py` or sync into the vault.
+Ready-made build recipes (self-repair, learn from a video, system stats, a network allowlist, a writer
+fallback chain, usage windows for shared things, and any other service) are in `docs/recipes.md`, each with
+where it plugs in and how to check it.
 Gate every outward action. Keep demo mode working. Run `pytest`.
 
 ### 7. Make it always-on (if they want)
@@ -106,7 +117,7 @@ Scheduler or NSSM on Windows, or Docker with `restart: unless-stopped`).
 - Tell them plainly what is done, what is not, and why.
 
 ## Conventions
-- Python 3.10+, standard library first, optional packages imported lazily inside functions.
+- Python 3.11 to 3.13, standard library first, optional packages imported lazily inside functions.
 - Paths via `config.load()` (`data_dir`, `vault_dir`, `logs_dir`); never hardcode a user path.
 - Cross-platform: `pathlib`, no shell-specific scripts in core code.
 - Vault writes: UTF-8 without BOM, LF, keep `<!-- owner -->` sections (use `memory.vault.write`).

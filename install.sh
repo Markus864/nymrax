@@ -10,10 +10,10 @@ need() { command -v "$1" >/dev/null 2>&1; }
 say() { printf '\n==> %s\n' "$1"; }
 
 PY=""
-for c in python3.13 python3.12 python3.11 python3.10 python3; do
-  if need "$c" && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3,10) else 1)'; then PY="$c"; break; fi
+for c in python3.13 python3.12 python3.11 python3; do
+  if need "$c" && "$c" -c 'import sys; sys.exit(0 if (3,11) <= sys.version_info < (3,14) else 1)'; then PY="$c"; break; fi
 done
-[ -n "$PY" ] || { echo "Python 3.10+ is required: https://www.python.org/downloads/"; exit 1; }
+[ -n "$PY" ] || { echo "Python 3.11 to 3.13 is required: https://www.python.org/downloads/"; exit 1; }
 need git || { echo "git is required: https://git-scm.com/downloads"; exit 1; }
 
 if [ -d "$DEST/.git" ]; then say "Updating $DEST"; git -C "$DEST" pull --ff-only

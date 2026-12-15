@@ -4,7 +4,7 @@ Run `nymrax checklist` for a personal version that ticks off what you already ha
 
 ## Everyone
 
-- [ ] Python 3.10 or newer (or Docker)
+- [ ] Python 3.11, 3.12 or 3.13 (or Docker)
 - [ ] A model: Ollama on your machine (free) or a key from one of the providers below
 - [ ] About 1 GB of disk for Nymrax; more for local models
 

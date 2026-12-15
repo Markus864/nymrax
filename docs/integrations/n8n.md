@@ -14,7 +14,7 @@ n8n is a workflow tool you host yourself (or rent as n8n Cloud). Nymrax works wi
 | `n8n_executions` | Recent runs, optionally by workflow or status | no |
 | `n8n_set_active` | Turn a workflow on or off | yes (`change_code`) |
 | `n8n_reactivate` | Deactivate then activate again so API edits go live | yes (`change_code`) |
-| `n8n_trigger` | Call a webhook you listed in `config.yaml` | yes (`other`), unless the webhook has `safe: true` |
+| `n8n_trigger` | Call a webhook you listed in `config.yaml` | yes (`other`), unless the webhook has `safe: true` and `read_only: true` |
 
 ## Set up
 
@@ -36,13 +36,15 @@ n8n is a workflow tool you host yourself (or rent as n8n Cloud). Nymrax works wi
          ask-nymrax: {path: ask-nymrax, safe: true}
          nightly-sync: {url: "https://n8n.example.com/webhook/nightly-sync"}
    ```
-   A webhook entry is either `path` (added to `base_url/webhook/`) or a full `url`. Only add `safe: true` for webhooks
-   that cannot do anything outward.
+   A webhook entry is either `path` (added to `base_url/webhook/`) or a full `url`. A webhook skips your approval only when you
+   set BOTH `safe: true` and `read_only: true` on it (two deliberate lines, in your own config file; the model
+   cannot add them). Use that only for workflows that just read and report.
 
-   !!! warning "`safe: true` skips your approval"
+   !!! warning "`safe: true` with `read_only: true` skips your approval"
        A safe webhook fires the moment the model or a department calls it, with whatever data it passes.
        If that n8n workflow posts, emails, pays or deletes anything, it does so without asking you.
-       Leave `safe` off for any workflow that reaches the outside world.
+       Leave both off for any workflow that reaches the outside world. A payload that looks like a key or token is
+       never sent without approval, even to a safe webhook.
 
 ## Test it
 

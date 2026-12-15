@@ -79,6 +79,35 @@ Use it to see what a tool does before you connect anything.
 - Default quota is 10,000 units a day. One upload costs about 1,600, one comment reply about 50.
 - A **Short** is a vertical video up to 3 minutes. Use `short=true` and Nymrax adds `#Shorts`.
 
+## YouTube comment replies
+
+**Job:** `nymrax.integrations.youtube_comments` (tool `youtube_comment_sweep`). It never posts. It drafts and files approvals.
+
+Every `interval_hours` (default 4) a sweep:
+
+1. lists your latest videos and their recent comments,
+2. keeps comments that have no reply yet and that it has not handled before,
+3. asks your crew model for a short reply (or to skip spam and abuse) and for any video idea the comment sparks,
+4. files each reply as an approval through the gated `youtube_reply_comment` tool,
+5. saves video ideas to `00-Inbox/Video-Ideas.md` in your vault and sends you a summary through `notify` (vault log, Slack, and Telegram if hooked up).
+
+You then approve or reject each reply with `nymrax approvals`, the dashboard or Slack. Comments are treated as untrusted text: the model sees them only as quoted data, and replies are capped at 500 characters.
+
+```yaml
+integrations:
+  youtube: {enabled: true}
+  youtube_comments:
+    enabled: true
+    interval_hours: 4
+    max_videos: 5
+    max_comments_per_video: 20
+    max_replies_per_run: 10
+    reply_prefix: "(AI-assisted reply)"   # optional disclosure, added to every reply
+    skip_authors: ["My Channel Name"]     # never reply to these display names
+```
+
+Run one sweep by hand with `nymrax ask "sweep youtube comments"`, or from Python with `youtube_comments.run_once()`. For the schedule call `youtube_comments.run_if_due()` from any scheduler as often as you like (it only works once per interval), or run `youtube_comments.run_loop()` as a small always-on process. Handled comment ids are remembered in `youtube_comments_state.json`, so nothing is drafted twice. If the model is down, the comment is simply retried next time.
+
 ## Meta (Facebook Page and Instagram)
 
 **Tools:** `facebook_post`, `facebook_post_video`, `facebook_reply_comment`, `facebook_delete_post`,

@@ -31,11 +31,20 @@ def _slack(text: str, level: str) -> None:
     slack.post_message(channel, text)
 
 
-SINKS: list[Callable[[str, str], None]] = [_vault, _slack]
+def _telegram(text: str, level: str) -> None:
+    s = config.load()
+    if s.demo or not s.integration_enabled("telegram"):
+        return
+    from .integrations import telegram
+
+    telegram.notify_sink(text, level)
+
+
+SINKS: list[Callable[[str, str], None]] = [_vault, _slack, _telegram]
 
 
 def notify(text: str, level: str = "info") -> None:
-    getattr(log, "error" if level == "error" else "info")(text)
+    getattr(log, level if level in ("error", "warning") else "info")(text)
     for sink in SINKS:
         try:
             sink(text, level)

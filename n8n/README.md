@@ -9,12 +9,14 @@ addresses. Everything you must fill in is a placeholder.
 | `02-ask-nymrax-webhook.json` | A webhook you can call from anything. It sends `{"text": "..."}` to Nymrax and returns `{"answer": "..."}`. |
 | `03-daily-text-post-drafter.json` | Every day, asks the marketing department for one short text post and tells you in Slack. It never posts anything. |
 | `04-error-and-staleness-alert.json` | Slack alert when any n8n workflow fails, and an hourly check that Nymrax answers and that approvals are not piling up. |
-| `05-approval-decision-webhook.json` | A webhook that relays "approve" or "reject" for a request id to Nymrax, for buttons, forms or other tools you build. |
+| `05-approvals-waiting-reminder.json` | Every two hours, lists the requests waiting for your OK in Slack. It can only remind you: n8n can never approve or reject. |
 
 ## 1. Make Nymrax reachable
 
 Nymrax listens on port 9101 (`nymrax serve`). Set an API token in your `.env` (`NYMRAX_API_TOKEN=...`; `nymrax setup`
-makes one).
+makes one). That is the **API** token: n8n can ask questions, read and file requests, but it can never approve
+anything. Approvals are decided by you with `NYMRAX_OWNER_TOKEN` (dashboard, terminal, Slack); never put the owner token
+into n8n.
 
 * n8n in Docker on the same machine: the templates already use `http://host.docker.internal:9101`. On Linux add
   `extra_hosts: ["host.docker.internal:host-gateway"]` to the n8n service in your compose file.
@@ -31,8 +33,8 @@ Open **Credentials** in n8n and create:
 1. **Nymrax API token** (type Header Auth): Name `Authorization`, Value `Bearer <your NYMRAX_API_TOKEN>`.
 2. **Slack account** (type Slack API): a bot token with `chat:write` (and `chat:write.public` if the bot is not in the
    channel).
-3. **Webhook caller key** (type Header Auth, only for workflows 02 and 05): Name `X-Nymrax-Key`, Value a long random
-   string. Anyone with it can call that webhook, and webhook 05 can approve requests, so keep it secret.
+3. **Webhook caller key** (type Header Auth, only for workflow 02): Name `X-Nymrax-Key`, Value a long random
+   string. Anyone with it can call that webhook, so keep it secret.
 
 ## 3. Import
 
@@ -45,8 +47,8 @@ shows a red warning (HTTP Request, Slack, Webhook) choose the credential you mad
 * Template 03 only drafts. For every draft to land in the approval queue (instead of the vault output folder), set the
   marketing department to propose-only in `config.yaml`:
   `departments: {marketing: {tier: propose}}`. Posting itself always goes through Nymrax approvals.
-* Template 05 calls Nymrax with `surface: api`, which is allowed to decide approvals. Protect that webhook with the
-  header credential and do not share its URL.
+* No template can approve. A workflow that calls the Nymrax API as `api` gets a 403 on `/approvals/<id>/approve`.
+  If you want a button, have it open the dashboard.
 * n8n 2.x blocks `$env` in nodes by default, which is why these templates use the **Config** node instead of
   environment variables.
 * n8n 2.x trap: if you edit an ACTIVE workflow through the API, n8n saves a draft and keeps running the old version.

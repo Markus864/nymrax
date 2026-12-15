@@ -160,11 +160,17 @@ _LEAD = r"^\s*(?:(?:what(?:'s| is| are)|give me|show me|read me|tell me|any|get 
       triggers=(_LEAD + r"(?:latest |top |today'?s |today )?(?:news|headlines)\b(?:\s+(?:about|on|for|regarding)\s+(?P<topic>[\w ,.'-]+))?\s*[?.!]*$",),
       args_from_text=_topic_from_text)
 def news(topic: str = "") -> str:
+    if topic.strip().lower() in {"general", "top", "latest", "all", "news", "headlines", "today"}:
+        topic = ""
     items = gather(topic)
+    note = ""
+    if not items and topic:
+        items, note = gather(""), f"Nothing matched '{topic}', so here are the latest headlines.\n"
+        topic = ""
     if not items:
-        return f"No headlines found{' about ' + topic if topic else ''}."
+        return "No headlines found."
     lines = [f"- {i['title']} ({i['source']})" + (f" {i['url']}" if i.get("url") else "") for i in items]
-    body = "Headlines" + (f" about {topic}" if topic else "") + ":\n" + "\n".join(lines)
+    body = note + "Headlines" + (f" about {topic}" if topic else "") + ":\n" + "\n".join(lines)
     cfg = config.load().integration("news")
     if cfg.get("summarize") and not config.load().demo:
         from ..models import chat

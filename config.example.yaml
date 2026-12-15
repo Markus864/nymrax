@@ -15,6 +15,7 @@ model:
   crew_provider: ''
   crew_name: ''
   review_provider: ''
+  # fallback: [openai/gpt-4o-mini, claude_cli, {provider: ollama, name: llama3.1:8b}]
   review_name: ''
 server:
   host: 127.0.0.1
@@ -31,15 +32,31 @@ approvals:
     default: 30
   archive_after_days: 7
   max_post_retries: 3
+  redraft:                      # a dropped post goes back to the marketing crew with your reason
+    enabled: true
+    max_rounds: 2
 cost:
   daily_cap_usd: 5.0
   alert_threshold: 0.8
+  fallback_threshold: 0.8       # from 80% of the cap, paid models switch to the local one below
+  fallback_provider: ollama
+  fallback_model: llama3.1:8b
+  exempt_agents: []             # globs, e.g. security_*
+  alert_levels: [0.5, 0.8, 1.0] # each alert sent once a day
+review:                         # second-model review before anything outward (docs/review.md)
+  enabled: true
+  mode: fix                     # or report_only
+  reviewers: [model]            # add codex / claude / gemini / model:openai/gpt-4o as fallbacks
+  gate_kinds: [post_content]
+social:                         # docs/social-pipeline.md; jobs do nothing until enabled
+  enabled: false
+  pre_approve: false
 departments: {}
 integrations:
   n8n:
     enabled: false
     base_url: http://localhost:5678
-    webhooks: {}
+    webhooks: {}   # a webhook skips approval only with BOTH safe: true and read_only: true
     webhook_secret_header: X-Nymrax-Key
     timeout_seconds: 30
   avatar:
@@ -188,7 +205,10 @@ integrations:
     max_utterance_secs: 15.0
     command_wait_secs: 8.0
     input_device: ''
+memory:
+  send_to_cloud: true   # false: notes, profile and rules never go into prompts for non-local models
 agents:
+  # An empty list ("enabled: []") means no coding agent at all.
   enabled:
   - claude
   - codex

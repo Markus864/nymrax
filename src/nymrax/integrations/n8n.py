@@ -5,8 +5,10 @@ its public REST API with an API key:
 
 * list workflows and read recent executions (read-only, not gated)
 * activate / deactivate / re-activate a workflow (gated: kind ``change_code``)
-* trigger a workflow through its webhook URL (gated: kind ``other``, unless you
-  mark that webhook ``safe: true`` in ``config.yaml``)
+* trigger a workflow through its webhook URL (gated: kind ``other``). Only a webhook you mark
+  BOTH ``safe: true`` and ``read_only: true`` in ``config.yaml`` runs without approval; by
+  writing both you are saying that workflow reads and returns data and never posts, sends,
+  pays, deletes or changes anything anywhere.
 
 n8n 2.x trap: if you edit an ACTIVE workflow through the API (or Nymrax edits
 it for you), n8n saves a draft and keeps running the old version. Deactivate and
@@ -20,7 +22,7 @@ Example ``config.yaml`` block::
         enabled: true
         base_url: http://localhost:5678
         webhooks:
-          ask-nymrax:   {path: ask-nymrax, safe: true}
+          ask-nymrax:   {path: ask-nymrax, safe: true, read_only: true}
           nightly-sync: {url: "https://n8n.example.com/webhook/nightly-sync"}
 """
 from __future__ import annotations
@@ -52,7 +54,8 @@ INTEGRATION = Integration(
     settings={
         "enabled": False,
         "base_url": "http://localhost:5678",
-        # name -> {path: "my-hook"} or {url: "https://..."}; add safe: true to skip approval.
+        # name -> {path: "my-hook"} or {url: "https://..."}. To skip approval an entry needs BOTH
+        # safe: true and read_only: true, and that n8n workflow must really be read-only.
         "webhooks": {},
         "webhook_secret_header": "X-Nymrax-Key",
         "timeout_seconds": 30,
@@ -218,16 +221,25 @@ def _trigger_with_approval(name: str, payload: dict[str, Any] | None = None) -> 
     return _fire_webhook(entry, payload or {})
 
 
+def _is_safe(entry: dict[str, Any]) -> bool:
+    """Ungated only when the owner wrote both flags (literal true). Anything else needs approval."""
+    return entry.get("safe") is True and entry.get("read_only") is True
+
+
 @tool("n8n_trigger",
-      "Trigger one of your configured n8n webhooks by name. Webhooks marked safe run at once; "
-      "the rest file an approval first. Args: name, payload (object, optional).",
+      "Trigger one of your configured n8n webhooks by name. Webhooks the owner marked safe and "
+      "read-only run at once; the rest file an approval first. Args: name, payload (object, optional).",
       integration="n8n")
 def n8n_trigger(name: str, payload: dict[str, Any] | None = None) -> Any:
     entry = _webhook_entry(name)
     if entry is None:
         known = ", ".join(sorted((_cfg().get("webhooks") or {}).keys())) or "none configured"
         return f"I don't know a webhook called '{name}'. Configured webhooks: {known}."
-    if entry.get("safe") is True:
+    if _is_safe(entry):
+        from ..approvals.gate import _looks_secret
+
+        if _looks_secret(payload or {}):
+            return "Not sent: the data looks like it contains a password or key."
         if config.load().demo:
             return f"(demo) webhook '{name}' triggered (safe webhook, no approval needed)."
         return _fire_webhook(entry, payload or {})

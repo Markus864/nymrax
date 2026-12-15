@@ -11,13 +11,23 @@ is enqueued here and waits for the owner. Rules baked in:
   Obsidian. Editing the file does NOT approve anything; decisions go through
   the CLI, the dashboard, Slack reactions or the HTTP API.
 * **Cross-process safe.** A file lock guards writes; writes are atomic.
-* **No duplicates.** The same agent asking for the same thing again gets the
-  existing pending request back.
+* **Signed.** Every request carries an HMAC-SHA256 over its id, kind, summary, creation
+  time and payload, made with a per-install key kept OUTSIDE the queue folder
+  (``<data_dir>/keys/approval.key``). A request whose file was edited after it was
+  filed cannot be approved or run: it is refused and the owner is alerted.
+* **No duplicates.** The same kind of request with the same payload gets the existing
+  pending request back (the match is on the payload hash, never on the summary text).
+* **Execution state lives outside the file.** "running" / "executed" / "result" are kept
+  in ``<data_dir>/approval_state/``, so editing a request file cannot make an action run twice.
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
+import os
 import re
+import secrets
 import threading
 import time
 import uuid
@@ -63,6 +73,7 @@ class ApprovalRecord:
     decided_via: Optional[str] = None
     reason: Optional[str] = None
     attempts: int = 0
+    signature: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -96,6 +107,106 @@ def _decided_root() -> Path:
 
 def _flock() -> FileLock:
     return FileLock(str(_root().parent / ".queue.lock"), timeout=15)
+
+
+# ---------------------------------------------------------------- signing
+_EXEC_KEYS = ("running", "executed", "result")  # legacy: execution state used to live in the payload
+_KEY_LOCK = threading.Lock()
+
+
+def _key_path() -> Path:
+    return config.load().data_dir / "keys" / "approval.key"
+
+
+def _signing_key() -> bytes:
+    """The per-install HMAC key. Created (mode 0600 where the OS honours it) on first use."""
+    path = _key_path()
+    if _root().resolve() in path.resolve().parents:
+        raise RuntimeError("the approval signing key must live outside the approvals folder "
+                           "(check paths.data)")
+    with _KEY_LOCK:
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                pass  # another process won the race; read its key below
+            else:
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                    fh.write(secrets.token_hex(32) + "\n")
+        raw = path.read_text(encoding="utf-8").strip()
+    if len(raw) < 32:
+        raise RuntimeError(f"{path} is empty or damaged; restore it from a backup (do not delete it "
+                           "while requests are pending)")
+    return raw.encode("utf-8")
+
+
+def canonical(obj: Any) -> str:
+    """Stable JSON: what is signed and hashed. Round-trips through the request file unchanged."""
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str, ensure_ascii=True)
+
+
+def _signed_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in (payload or {}).items() if k not in _EXEC_KEYS}
+
+
+def payload_hash(payload: dict[str, Any]) -> str:
+    return hashlib.sha256(canonical(_signed_payload(payload)).encode("utf-8")).hexdigest()
+
+
+def _mac(rec: ApprovalRecord) -> str:
+    body = canonical({"queue_id": rec.queue_id, "action_kind": rec.action_kind, "summary": rec.summary,
+                      "requested_by": rec.requested_by, "created_at": int(rec.created_at),
+                      "payload": _signed_payload(rec.payload)})
+    return hmac.new(_signing_key(), body.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def integrity_problem(rec: ApprovalRecord) -> Optional[str]:
+    """Why this request must not be approved or run, or None when it is as it was filed."""
+    if not rec.signature:
+        # A request that can run something must be signed. (Recommendations, which run nothing,
+        # may be unsigned records from an older version.)
+        return "it has no signature (filed before signing existed, or the signature was removed); ask again" \
+            if rec.payload.get("gate") else None
+    if not hmac.compare_digest(rec.signature, _mac(rec)):
+        return "its file was changed after it was filed"
+    return None
+
+
+def alert(text: str) -> None:
+    try:
+        from .. import notify
+
+        notify.notify(text, level="error")
+    except Exception:  # noqa: BLE001 - an alert must never break the gate
+        pass
+
+
+def _state_dir() -> Path:
+    p = config.load().data_dir / "approval_state"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+def exec_state(queue_id: str, rec: Optional[ApprovalRecord] = None) -> dict[str, Any]:
+    """running / executed / result for a request. Read it and change it only under :func:`_flock`."""
+    p = _state_dir() / f"{queue_id}.json"
+    if p.exists():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {"running": True}  # unreadable: treat as unknown, so it is not run blindly
+    if rec is not None:  # records written before state moved out of the file
+        return {k: rec.payload[k] for k in _EXEC_KEYS if k in rec.payload}
+    return {}
+
+
+def save_exec_state(queue_id: str, state: dict[str, Any]) -> None:
+    p = _state_dir() / f"{queue_id}.json"
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, default=str), encoding="utf-8", newline="\n")
+    tmp.replace(p)
 
 
 def _iso(ts: Optional[float]) -> str:
@@ -173,20 +284,28 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", (text or "").strip().lower())
 
 
+def _dedup_key(action_kind: str, summary: str, payload: dict[str, Any]) -> str:
+    body = _signed_payload(payload)
+    # An empty payload says nothing about what is being asked, so only then does the summary count.
+    return f"{action_kind}:{payload_hash(payload)}" + ("" if body else f":{_norm(summary)}")
+
+
 def enqueue(*, action_kind: str, summary: str, requested_by: str,
             payload: Optional[dict[str, Any]] = None,
             evidence: Optional[list[dict[str, Any]]] = None) -> ApprovalRecord:
-    """Create a pending request (or return the identical one already pending)."""
+    """Create a signed pending request (or return the identical one already pending)."""
+    payload = json.loads(canonical(payload or {}))  # exactly what the file will hold, so the MAC survives it
+    key = _dedup_key(action_kind, summary, payload)
     with _flock():
         for rec in list_pending():
-            same = rec.requested_by == requested_by and rec.action_kind == action_kind
-            if same and (_norm(rec.summary) == _norm(summary) or action_kind == "autonomous_proposal"):
+            if _dedup_key(rec.action_kind, rec.summary, rec.payload) == key:
                 return rec
         rec = ApprovalRecord(
             queue_id=f"apv-{int(time.time())}-{uuid.uuid4().hex[:8]}",
             action_kind=action_kind, summary=summary.strip(), requested_by=requested_by,
-            payload=payload or {}, evidence=evidence or [],
+            payload=payload, evidence=evidence or [],
         )
+        rec.signature = _mac(rec)
         _write(rec)
     for cb in list(_listeners):
         try:
@@ -197,6 +316,8 @@ def enqueue(*, action_kind: str, summary: str, requested_by: str,
 
 
 def _transition(queue_id: str, status: str, *, by: str, via: str, reason: str = "") -> ApprovalRecord:
+    problem: Optional[str] = None
+    expired = False
     with _flock():
         p = _find(queue_id)
         if not p:
@@ -204,11 +325,26 @@ def _transition(queue_id: str, status: str, *, by: str, via: str, reason: str = 
         rec = _parse(p.read_text(encoding="utf-8"))
         if rec.is_terminal:
             raise ValueError(f"{queue_id} is already {rec.status}")
-        rec.status, rec.decided_by, rec.decided_via = status, by, via
-        rec.reason = reason or None
-        rec.decided_at = rec.updated_at = time.time()
-        _write(rec, p)
-        return rec
+        if status == APPROVED:
+            # Rejecting and cancelling are always allowed; only approving has to be safe.
+            if time.time() - rec.created_at > ttl_days(rec.action_kind) * 86400:
+                rec.status, rec.decided_by, rec.decided_via = CANCELLED, "nymrax.ttl", "system"
+                rec.reason = "expired"
+                rec.decided_at = rec.updated_at = time.time()
+                _write(rec, p)
+                expired = True
+            else:
+                problem = integrity_problem(rec)
+        if not expired and problem is None:
+            rec.status, rec.decided_by, rec.decided_via = status, by, via
+            rec.reason = reason or None
+            rec.decided_at = rec.updated_at = time.time()
+            _write(rec, p)
+            return rec
+    if expired:
+        raise ValueError(f"{queue_id} has expired and was cancelled; ask again")
+    alert(f"Approval {queue_id} was NOT approved: {problem}. Nothing ran. Reject it and ask again.")
+    raise ValueError(f"{queue_id} was not approved: {problem}")
 
 
 def approve(queue_id: str, *, by: str = "owner", via: str = "cli", reason: str = "") -> ApprovalRecord:
@@ -257,7 +393,8 @@ def housekeep(now: Optional[float] = None) -> dict[str, int]:
             expired += 1
     with _flock():
         for rec in _all_in_queue():
-            unfinished = rec.status == APPROVED and rec.payload.get("gate") and not rec.payload.get("executed")
+            unfinished = (rec.status == APPROVED and rec.payload.get("gate")
+                          and not exec_state(rec.queue_id, rec).get("executed"))
             if unfinished:
                 continue  # approved but not done (failed or interrupted): keep it in sight for a retry
             if rec.is_terminal and rec.decided_at and now - rec.decided_at > keep * 86400:

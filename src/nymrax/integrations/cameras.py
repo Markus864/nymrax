@@ -5,16 +5,29 @@ an RTSP URL, or an HTTP(S) snapshot URL. Passwords can stay out of config.yaml:
 write ``rtsp://user:${CAM1_PASSWORD}@host/stream`` and put ``CAM1_PASSWORD`` in .env.
 
 Only text descriptions are stored (never images), in ``<data_dir>/cameras.db``.
+
+Safety rules for the tools in this file:
+
+* Cameras are resolved ONLY by name from the owner's ``config.yaml``. A tool argument is never
+  a source, URL, path or dict: an unknown name is an error that lists the known cameras.
+* Every tool argument is type- and range-checked here, in addition to the schema check.
+* Timed watches ("watch the kitchen for 10 minutes") start only when asked, stop by themselves,
+  and use a cheap pixel-difference gate so the vision model is called only when the picture changed.
+* Photos are sent from memory to the owner's alert channel and are never written to disk.
+
+The 24/7 audio listener lives in ``camera_listener.py``.
 """
 from __future__ import annotations
 
 import difflib
 import logging
+import math
 import re
 import sqlite3
 import threading
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from .. import config
 from ..tools import tool
@@ -30,15 +43,42 @@ INTEGRATION = Integration(
                  "keep a history, make a daily digest and alert when something changes."),
     pip_extra="vision",
     software=("Optional: an RTSP bridge for cameras that don't speak RTSP",
-              "Optional: Ollama with a vision model (moondream or llava) to keep images fully local"),
+              "Optional: Ollama with a vision model (moondream or llava) to keep images fully local",
+              "Optional, for the audio listener: ffmpeg and the voice extra (faster-whisper)"),
     settings={
         "enabled": False,
-        "cameras": [],            # [{"name": "front door", "source": "rtsp://user:${CAM1_PASSWORD}@host/stream"}]
+        "cameras": [],            # [{"name": "front door", "source": "rtsp://user:${CAM1_PASSWORD}@192.0.2.10/stream"}]
         "vision_provider": "",    # empty = same provider as models.chat main
-        "vision_model": "",       # e.g. moondream or llava when vision_provider is ollama
+        "vision_model": "",       # richer model for single looks, e.g. llava
+        "vision_provider_fast": "",   # empty = vision_provider
+        "vision_model_fast": "",      # small, quick model for polling watchers, e.g. moondream; empty = vision_model
         "interval_seconds": 300,
         "history_days": 14,
         "alert_on_change": True,
+        "alert_photo": True,      # attach the picture to alerts (sent from memory, never saved)
+        # timed watchers ("watch the kitchen for 10 minutes")
+        "watch_sample_seconds": 30,
+        "watch_max_minutes": 120,
+        "watch_max_concurrent": 4,
+        "watch_diff_threshold": 8.0,          # mean pixel difference (0-255) that counts as "changed"
+        "watch_alert_cooldown_seconds": 30,
+        "watch_max_alerts": 20,               # a watch stops itself after this many alerts
+        # 24/7 audio listener (see camera_listener.py); off unless you turn it on
+        "listener_enabled": False,
+        "listener_cameras": [],               # camera names to listen to; empty = every RTSP camera
+        "listener_whisper_model": "base.en",
+        "listener_language": "en",
+        "listener_distress_phrases": ["help me", "somebody help", "call 911", "call nine one one",
+                                      "there is a fire", "there's a fire", "i'm hurt", "i am hurt",
+                                      "get out"],
+        "listener_alarm_detection": True,
+        "listener_alarm_band_hz": [2900, 3700],
+        "listener_alarm_beeps": 3,
+        "listener_alarm_window_seconds": 8,
+        "listener_alert_cooldown_seconds": 600,
+        "listener_log_days": 30,
+        "listener_pause_phrase": "stop listening",
+        "listener_resume_phrase": "start listening",
     },
     docs="integrations/cameras.md",
 )
@@ -70,6 +110,16 @@ def _cfg() -> dict[str, Any]:
     return config.load().integration("cameras")
 
 
+def _cfg_num(key: str, default: float, lo: float, hi: float) -> float:
+    try:
+        v = float(_cfg().get(key, default))
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(v):
+        return default
+    return min(max(v, lo), hi)
+
+
 def expand_env(value: str) -> str:
     """Replace ${NAME} with config.secret(NAME). Unset names become empty."""
     return _ENV_RX.sub(lambda m: config.secret(m.group(1)), value)
@@ -91,21 +141,56 @@ def cameras() -> list[dict[str, Any]]:
     return out
 
 
+# ---------------------------------------------------------------- argument checks
+
+def _check_text(value: Any, what: str, max_len: int) -> str:
+    """A short plain string. Anything else (dict, list, number) is refused; None means empty."""
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ValueError(f"{what} must be text, got {type(value).__name__}")
+    value = value.strip()
+    if len(value) > max_len:
+        raise ValueError(f"{what} is too long (max {max_len} characters)")
+    if any(ord(ch) < 32 for ch in value):
+        raise ValueError(f"{what} must not contain control characters")
+    return value
+
+
+def _check_number(value: Any, what: str, lo: float, hi: float, integer: bool = False) -> Any:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{what} must be a number, got {type(value).__name__}")
+    if not math.isfinite(value):
+        raise ValueError(f"{what} must be a finite number")
+    if integer and float(value) != int(value):
+        raise ValueError(f"{what} must be a whole number")
+    if not lo <= value <= hi:
+        raise ValueError(f"{what} must be between {lo:g} and {hi:g}")
+    return int(value) if integer else float(value)
+
+
 def _find(camera: Any) -> dict[str, Any]:
-    if isinstance(camera, dict):
-        return camera
+    """Resolve a camera NAME to the owner-configured definition. Nothing else is accepted:
+    a dict, URL, path or webcam number from a model or a client is refused, never opened."""
+    name = _check_text(camera, "camera", 80)
     cams = cameras()
-    if not camera and len(cams) == 1:
-        return cams[0]
-    want = str(camera).strip().lower()
+    if not cams:
+        raise ValueError("no cameras are configured. Add them under integrations.cameras in config.yaml")
+    names = ", ".join(c["name"] for c in cams)
+    if not name:
+        if len(cams) == 1:
+            return cams[0]
+        raise ValueError(f"which camera? Known cameras: {names}")
+    want = name.lower()
     for c in cams:
         if c["name"].lower() == want:
             return c
-    for c in cams:
-        if want and (want in c["name"].lower() or c["name"].lower() in want):
-            return c
-    names = ", ".join(c["name"] for c in cams) or "none configured"
-    raise ValueError(f"unknown camera '{camera}'. Known cameras: {names}")
+    partial = [c for c in cams if len(want) >= 3 and (want in c["name"].lower() or c["name"].lower() in want)]
+    if len(partial) == 1:
+        return partial[0]
+    if len(partial) > 1:
+        raise ValueError(f"'{name}' matches more than one camera. Known cameras: {names}")
+    raise ValueError(f"unknown camera '{name}'. Known cameras: {names}")
 
 
 # ---------------------------------------------------------------- capture
@@ -120,7 +205,7 @@ def _kind(source: Any) -> str:
         return "rtsp"
     if s == "demo":
         return "demo"
-    return "other"  # file path or anything else OpenCV can open
+    return "other"  # file path or anything else OpenCV can open (owner config only)
 
 
 def _cv2() -> Any:
@@ -142,9 +227,8 @@ def _encode(cv2: Any, frame: Any) -> bytes:
     return buf.tobytes()
 
 
-def snapshot(camera: Any) -> bytes:
-    """Grab one frame from a camera and return JPEG bytes."""
-    cam = _find(camera)
+def _snapshot_cam(cam: dict[str, Any]) -> bytes:
+    """Grab one frame from an already-resolved, owner-configured camera."""
     source = cam["source"]
     if config.load().demo or str(source) == "demo":
         return _DEMO_JPEG
@@ -187,13 +271,64 @@ def snapshot(camera: Any) -> bytes:
         cap.release()
 
 
+def snapshot(camera: str) -> bytes:
+    """Grab one frame from a configured camera (by name) and return JPEG bytes."""
+    return _snapshot_cam(_find(camera))
+
+
+# ---------------------------------------------------------------- change gate (no model call)
+
+GATE_SIZE = (160, 90)
+
+
+def gate_frame(jpeg: bytes) -> Any:
+    """A small grayscale copy of a JPEG for the pixel-difference gate, or None when no image
+    decoder is installed (then the gate is open and every tick is looked at)."""
+    try:
+        import numpy as np
+    except ImportError:
+        return None
+    try:
+        import cv2  # type: ignore
+        img = cv2.imdecode(np.frombuffer(jpeg, dtype=np.uint8), cv2.IMREAD_GRAYSCALE)
+        if img is None:
+            return None
+        return cv2.resize(img, GATE_SIZE, interpolation=cv2.INTER_AREA).astype("int16")
+    except ImportError:
+        pass
+    try:
+        import io
+
+        from PIL import Image  # type: ignore
+        im = Image.open(io.BytesIO(jpeg)).convert("L").resize(GATE_SIZE)
+        return np.asarray(im).astype("int16")
+    except Exception:  # noqa: BLE001 - no decoder or a bad picture: the gate stays open
+        return None
+
+
+def pixel_diff(a: Any, b: Any) -> float:
+    """Mean absolute difference (0-255) between two gate frames. Different shapes count as 255."""
+    import numpy as np
+    if a is None or b is None or getattr(a, "shape", None) != getattr(b, "shape", None):
+        return 255.0
+    return float(np.mean(np.abs(np.asarray(a, dtype="int16") - np.asarray(b, dtype="int16"))))
+
+
 # ---------------------------------------------------------------- vision
 
-def _vision_kwargs() -> dict[str, Any]:
+def _vision_kwargs(fast: bool = False) -> dict[str, Any]:
+    """Model settings for a look. ``fast`` picks the small polling model (falls back to the rich one)."""
     cfg = _cfg()
     kw: dict[str, Any] = {}
     provider = (cfg.get("vision_provider") or "").strip()
     model = (cfg.get("vision_model") or "").strip()
+    if fast:
+        fast_provider = (cfg.get("vision_provider_fast") or "").strip()
+        fast_model = (cfg.get("vision_model_fast") or "").strip()
+        if fast_provider:
+            provider, model = fast_provider, fast_model   # a different provider never reuses the rich model name
+        elif fast_model:
+            model = fast_model
     if provider:
         kw["provider"] = provider
         if not model:
@@ -204,14 +339,19 @@ def _vision_kwargs() -> dict[str, Any]:
     return kw
 
 
-def describe(camera: Any, prompt: str = "", image: Optional[bytes] = None) -> str:
-    """Take a snapshot (or use ``image``) and describe it with the vision model."""
-    cam = _find(camera)
+def _describe_cam(cam: dict[str, Any], prompt: str = "", image: bytes | None = None,
+                  fast: bool = False) -> str:
     if config.load().demo:
         return _DEMO_TEXT.get(cam["name"].lower(), "A room with ordinary furniture. Nothing unusual (demo data).")
     from ..models import chat
-    img = image if image is not None else snapshot(cam)
-    return chat(prompt.strip() or _DESCRIBE_PROMPT, images=[img], agent_id="cameras", **_vision_kwargs())
+    img = image if image is not None else _snapshot_cam(cam)
+    return chat(prompt.strip() or _DESCRIBE_PROMPT, images=[img], agent_id="cameras",
+                **_vision_kwargs(fast))
+
+
+def describe(camera: str, prompt: str = "", image: bytes | None = None, fast: bool = False) -> str:
+    """Take a snapshot (or use ``image``) and describe it with the vision model."""
+    return _describe_cam(_find(camera), _check_text(prompt, "prompt", 400), image, fast)
 
 
 # ---------------------------------------------------------------- history
@@ -226,7 +366,7 @@ def _db() -> sqlite3.Connection:
 
 
 def record(camera: str, description: str, changed: bool = False, kind: str = "look",
-           ts: Optional[float] = None) -> None:
+           ts: float | None = None) -> None:
     """Save one description and drop rows older than history_days."""
     days = float(_cfg().get("history_days", 14) or 14)
     with _DB_LOCK:
@@ -242,13 +382,16 @@ def record(camera: str, description: str, changed: bool = False, kind: str = "lo
 
 
 def history(camera: str = "", hours: float = 24, limit: int = 200) -> list[dict[str, Any]]:
-    since = time.time() - float(hours) * 3600
+    camera = _check_text(camera, "camera", 80)
+    hours = _check_number(hours, "hours", 0.01, 24 * 365)
+    limit = _check_number(limit, "limit", 1, 1000, integer=True)
+    since = time.time() - hours * 3600
     sql, args = "SELECT ts, camera, description, changed, kind FROM captures WHERE ts >= ?", [since]
     if camera:
         sql += " AND lower(camera) = ?"
-        args.append(camera.strip().lower())
+        args.append(camera.lower())
     sql += " ORDER BY ts DESC LIMIT ?"
-    args.append(int(limit))
+    args.append(limit)
     with _DB_LOCK:
         con = _db()
         try:
@@ -264,7 +407,7 @@ def _fmt_rows(rows: list[dict[str, Any]]) -> str:
                      f"{r['description'][:300]}" for r in rows)
 
 
-# ---------------------------------------------------------------- change detection
+# ---------------------------------------------------------------- change detection and alerts
 
 def significant_change(old: str, new: str) -> bool:
     """True when the new description differs meaningfully from the old one."""
@@ -286,7 +429,55 @@ def significant_change(old: str, new: str) -> bool:
         return ratio < 0.6
 
 
-def _alert(text: str) -> None:
+_SLACK_ID = re.compile(r"^[CGD][A-Z0-9]{6,}$")
+_CHANNEL_IDS: dict[str, str] = {}
+
+
+def _slack_channel_id(client: Any, channel: str) -> str:
+    channel = channel.strip().lstrip("#")
+    if _SLACK_ID.match(channel):
+        return channel
+    if channel in _CHANNEL_IDS:
+        return _CHANNEL_IDS[channel]
+    cursor = None
+    while True:
+        resp = client.conversations_list(types="public_channel,private_channel", limit=200,
+                                         **({"cursor": cursor} if cursor else {}))
+        for ch in resp.get("channels", []):
+            _CHANNEL_IDS[ch.get("name", "")] = ch.get("id", "")
+        if channel in _CHANNEL_IDS:
+            return _CHANNEL_IDS[channel]
+        cursor = (resp.get("response_metadata") or {}).get("next_cursor")
+        if not cursor:
+            break
+    raise RuntimeError(f"Slack channel '{channel}' not found for the camera photo")
+
+
+def _send_photo(text: str, jpeg: bytes) -> bool:
+    """Upload the picture to the owner's Slack notify channel, with ``text`` as its comment.
+    The picture goes from memory; nothing is written to disk. False means it was not sent
+    (Slack off, demo mode, missing files:write scope ...) and the caller falls back to text."""
+    s = config.load()
+    if s.demo or not s.integration_enabled("slack"):
+        return False
+    try:
+        from . import slack
+        cfg = s.integration("slack")
+        channel = cfg.get("notify_channel") or cfg.get("approvals_channel") or "approvals"
+        client = slack._client()
+        client.files_upload_v2(channel=_slack_channel_id(client, str(channel)), content=jpeg,
+                               filename="camera.jpg", title="camera", initial_comment=text[:2500])
+        return True
+    except Exception as exc:  # noqa: BLE001
+        log.warning("could not send the camera photo (%s); sending text only", redact(str(exc)))
+        return False
+
+
+def _alert(text: str, jpeg: bytes | None = None) -> None:
+    """Tell the owner. With a picture it goes to Slack as a photo when possible; otherwise
+    (or on failure) as a normal text notification through ``notify``."""
+    if jpeg and _cfg().get("alert_photo", True) and _send_photo(text, jpeg):
+        return
     try:
         from .. import notify  # type: ignore
         notify.notify(text)
@@ -294,7 +485,176 @@ def _alert(text: str) -> None:
         log.info("alert (not delivered: %s): %s", exc.__class__.__name__, text)
 
 
+def _emit(text: str, jpeg: bytes | None = None) -> None:
+    if jpeg:
+        _alert(text, jpeg)
+    else:
+        _alert(text)
+
+
+# ---------------------------------------------------------------- timed watchers
+
+_WATCHERS: dict[str, Watcher] = {}
+_WATCH_LOCK = threading.Lock()
+
+
+class Watcher:
+    """Watch one camera for a fixed time. Each tick: grab a frame, compare it with the last one
+    (cheap pixel difference) and only when it changed ask the fast vision model what it sees;
+    if the description is meaningfully different, alert with the photo."""
+
+    def __init__(self, cam: dict[str, Any], minutes: float, focus: str = "", *,
+                 sample_seconds: float | None = None, threshold: float | None = None,
+                 max_alerts: int | None = None, cooldown: float | None = None,
+                 grab: Callable[[], tuple[bytes, Any]] | None = None,
+                 describe_fn: Callable[[bytes, str], str] | None = None,
+                 alert_fn: Callable[[str, bytes | None], None] | None = None,
+                 clock: Callable[[], float] = time.time,
+                 wait: Callable[[float], bool] | None = None) -> None:
+        self.cam = cam
+        self.name = cam["name"]
+        self.minutes = minutes
+        self.focus = focus
+        self.sample_seconds = sample_seconds if sample_seconds is not None else _cfg_num(
+            "watch_sample_seconds", 30, 5, 3600)
+        self.threshold = threshold if threshold is not None else _cfg_num("watch_diff_threshold", 8.0, 0.1, 255)
+        self.max_alerts = max_alerts if max_alerts is not None else int(_cfg_num("watch_max_alerts", 20, 1, 500))
+        self.cooldown = cooldown if cooldown is not None else _cfg_num("watch_alert_cooldown_seconds", 30, 0, 3600)
+        self._grab = grab or self._default_grab
+        self._describe = describe_fn or self._default_describe
+        self._alert_fn = alert_fn or _emit
+        self._clock = clock
+        self.stop_evt = threading.Event()
+        self._wait = wait or self.stop_evt.wait
+        self.thread: threading.Thread | None = None
+        self.started = clock()
+        self.ticks = self.skipped = self.described = self.alerts = 0
+        self.stopped_reason = ""
+
+    def _default_grab(self) -> tuple[bytes, Any]:
+        jpeg = _snapshot_cam(self.cam)
+        return jpeg, gate_frame(jpeg)
+
+    def _default_describe(self, jpeg: bytes, prompt: str) -> str:
+        return _describe_cam(self.cam, prompt, jpeg, fast=True)
+
+    def _prompt(self) -> str:
+        if self.focus:
+            return f"{_DESCRIBE_PROMPT} Pay special attention to: {self.focus}."
+        return _DESCRIBE_PROMPT
+
+    def stop(self) -> None:
+        self.stop_evt.set()
+
+    def start(self) -> None:
+        self.thread = threading.Thread(target=self.run, daemon=True, name=f"camera-watch-{self.name}")
+        self.thread.start()
+
+    def run(self) -> None:
+        end = self.started + self.minutes * 60
+        prev_gate: Any = None
+        prev_desc: str | None = None
+        last_alert = -1e12
+        errors = 0
+        try:
+            while not self.stop_evt.is_set() and self._clock() < end:
+                try:
+                    jpeg, gate = self._grab()
+                    self.ticks += 1
+                    baseline = prev_desc is None
+                    moved = (baseline or gate is None or prev_gate is None
+                             or pixel_diff(gate, prev_gate) > self.threshold)
+                    if gate is not None:
+                        prev_gate = gate
+                    if not moved:
+                        self.skipped += 1          # quiet picture: no model call at all
+                    else:
+                        desc = self._describe(jpeg, self._prompt()).strip()
+                        self.described += 1
+                        changed = (not baseline) and significant_change(prev_desc or "", desc)
+                        record(self.name, desc, changed=changed, kind="watch")
+                        prev_desc = desc
+                        now = self._clock()
+                        if baseline:
+                            self._alert_fn(f"Watching '{self.name}' for {self.minutes:g} min. "
+                                           f"Right now: {desc}", jpeg)
+                        elif changed and now - last_alert >= self.cooldown:
+                            last_alert = now
+                            self.alerts += 1
+                            self._alert_fn(f"Camera '{self.name}': {desc}", jpeg)
+                            if self.alerts >= self.max_alerts:
+                                self.stopped_reason = "alert limit reached"
+                                break
+                    errors = 0
+                except Exception as exc:  # noqa: BLE001
+                    errors += 1
+                    log.warning("watch %s tick failed: %s", self.name, redact(str(exc)))
+                    if errors >= 5:
+                        self.stopped_reason = "repeated errors"
+                        break
+                if self._wait(self.sample_seconds):
+                    break
+        finally:
+            elapsed = (self._clock() - self.started) / 60
+            why = self.stopped_reason or ("stopped on request" if self.stop_evt.is_set() else "time is up")
+            try:
+                self._alert_fn(f"Stopped watching '{self.name}' ({why}) after {elapsed:.1f} min: "
+                               f"{self.alerts} alert(s), {self.described} look(s), "
+                               f"{self.skipped} quiet tick(s) skipped.", None)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("watch end notice failed: %s", redact(str(exc)))
+            with _WATCH_LOCK:
+                if _WATCHERS.get(self.name) is self:
+                    _WATCHERS.pop(self.name, None)
+
+
+def start_watch(camera: str, minutes: int = 10, focus: str = "") -> dict[str, Any]:
+    """Start a timed watch on one configured camera. Replaces a watch already running on it."""
+    cam = _find(camera)
+    cap = int(_cfg_num("watch_max_minutes", 120, 1, 1440))
+    mins = _check_number(minutes, "minutes", 1, cap, integer=True)
+    focus = _check_text(focus, "focus", 200)
+    limit = int(_cfg_num("watch_max_concurrent", 4, 1, 16))
+    with _WATCH_LOCK:
+        old = _WATCHERS.pop(cam["name"], None)
+        if old:
+            old.stop()
+        if len(_WATCHERS) >= limit:
+            raise ValueError(f"{len(_WATCHERS)} watches are already running (limit {limit}). "
+                             "Stop one first.")
+        w = Watcher(cam, mins, focus)
+        _WATCHERS[cam["name"]] = w
+    w.start()
+    return {"camera": cam["name"], "minutes": mins, "focus": focus,
+            "sample_seconds": w.sample_seconds, "threshold": w.threshold}
+
+
+def stop_watch(camera: str = "") -> list[str]:
+    """Stop the watch on one camera, or all watches when ``camera`` is empty."""
+    name = _check_text(camera, "camera", 80)
+    target = _find(name)["name"] if name else ""
+    with _WATCH_LOCK:
+        names = [target] if target else list(_WATCHERS)
+        stopped = []
+        for n in names:
+            w = _WATCHERS.pop(n, None)
+            if w:
+                w.stop()
+                stopped.append(n)
+    return stopped
+
+
+def watch_status() -> list[dict[str, Any]]:
+    with _WATCH_LOCK:
+        items = list(_WATCHERS.values())
+    return [{"camera": w.name, "minutes": w.minutes, "elapsed_s": int(time.time() - w.started),
+             "looks": w.described, "skipped": w.skipped, "alerts": w.alerts} for w in items]
+
+
 # ---------------------------------------------------------------- tools
+
+_MINUTES_RX = re.compile(r"\bfor\s+(?:about\s+)?(\d{1,4})\s*(h(?:ours?|rs?)?|m(?:in(?:ute)?s?)?)\b", re.IGNORECASE)
+
 
 def _camera_from_text(text: str, m: re.Match[str]) -> dict[str, Any]:
     low = text.lower()
@@ -304,35 +664,57 @@ def _camera_from_text(text: str, m: re.Match[str]) -> dict[str, Any]:
     return {}
 
 
+def _watch_args_from_text(text: str, m: re.Match[str]) -> dict[str, Any]:
+    args = _camera_from_text(text, m)
+    t = _MINUTES_RX.search(text)
+    if t:
+        n = int(t.group(1))
+        args["minutes"] = n * 60 if t.group(2).lower().startswith("h") else n
+    return args
+
+
+def _listening_args(text: str, m: re.Match[str]) -> dict[str, Any]:
+    if re.search(r"\b(?:pause|stop)\b", text, re.IGNORECASE):
+        return {"action": "pause"}
+    if re.search(r"\b(?:resume|start)\b", text, re.IGNORECASE):
+        return {"action": "resume"}
+    return {"action": "status"}
+
+
 def _look_one(cam: dict[str, Any]) -> str:
     try:
-        text = describe(cam)
+        text = _describe_cam(cam)
     except Exception as exc:
         return f"{cam['name']}: could not look ({redact(str(exc))})"
     record(cam["name"], text, kind="look")
     return f"{cam['name']}: {text}"
 
 
-@tool("look", "Look through a camera and say what is there. Args: camera (name; empty = every camera).",
+@tool("look", "Look through a camera and say what is there. "
+              "Args: camera (a configured camera name; empty = every camera).",
       integration="cameras",
       triggers=(r"\bwhat (?:do|can) you see\b", r"\b(?:check|look at|show me)\b.{0,20}\bcameras?\b",
                 r"\blook at the (?:webcam|camera)\b"),
       args_from_text=_camera_from_text)
 def look(camera: str = "") -> str:
+    name = _check_text(camera, "camera", 80)
     cams = cameras()
     if not cams:
         return "No cameras are configured. Add them under integrations.cameras in config.yaml."
-    if camera:
-        return _look_one(_find(camera))
+    if name:
+        return _look_one(_find(name))
     return "\n".join(_look_one(c) for c in cams)
 
 
-@tool("camera_history", "What a camera saw recently. Args: camera, hours (default 24).",
+@tool("camera_history", "What a camera saw recently. Args: camera (configured name, empty = all), hours (default 24).",
       integration="cameras",
       triggers=(r"\bwhat did (?:the )?(?:camera|you) (?:see|catch)\b", r"\bcamera (?:history|log)\b"),
       args_from_text=_camera_from_text)
 def camera_history(camera: str = "", hours: float = 24) -> str:
-    rows = history(camera, hours, limit=30)
+    name = _check_text(camera, "camera", 80)
+    if name:
+        name = _find(name)["name"]
+    rows = history(name, hours, limit=30)
     if not rows:
         return "No camera history in that time window."
     return f"Camera history, last {hours:g} hours ({len(rows)} entries):\n" + _fmt_rows(rows)
@@ -356,6 +738,58 @@ def camera_digest(hours: float = 24) -> str:
                 purpose="crew", agent_id="cameras")
 
 
+@tool("watch_camera",
+      "Watch a camera for a set time and alert, with a photo, when something changes. "
+      "Args: camera (configured name), minutes (whole number, 1 up to the configured maximum, default 10), "
+      "focus (optional short text: what to look out for).",
+      integration="cameras", writes=True,
+      triggers=(r"\bwatch (?:the )?[\w' -]{2,40}?(?: camera| cam)? for \d+\s*(?:m|h)",),
+      args_from_text=_watch_args_from_text)
+def watch_camera(camera: str, minutes: int = 10, focus: str = "") -> str:
+    info = start_watch(camera, minutes, focus)
+    extra = f", looking out for: {info['focus']}" if info["focus"] else ""
+    return (f"Watching '{info['camera']}' for {info['minutes']} min{extra}. I check every "
+            f"{info['sample_seconds']:g} s and only send an alert, with a photo, when it changes.")
+
+
+@tool("stop_watching_camera", "Stop a timed camera watch. Args: camera (configured name; empty = all watches).",
+      integration="cameras", writes=True,
+      triggers=(r"\bstop watching\b",), args_from_text=_camera_from_text)
+def stop_watching_camera(camera: str = "") -> str:
+    stopped = stop_watch(camera)
+    return ("Stopped watching: " + ", ".join(stopped)) if stopped else "No camera watch was running."
+
+
+@tool("camera_watches", "List the camera watches that are running.",
+      integration="cameras", triggers=(r"\bwhich cameras (?:are you|am i) watching\b", r"\bcamera watches\b"))
+def camera_watches() -> str:
+    rows = watch_status()
+    if not rows:
+        return "No camera watches are running."
+    return "\n".join(f"{r['camera']}: {r['minutes']} min watch, {r['elapsed_s'] // 60} min in, "
+                     f"{r['looks']} look(s), {r['alerts']} alert(s)" for r in rows)
+
+
+@tool("camera_listening",
+      "Pause, resume or check the camera audio listener. Args: action ('pause', 'resume' or 'status').",
+      integration="cameras", writes=True, model_callable=False,
+      triggers=(r"\b(?:pause|stop|resume|start)\s+(?:the\s+)?camera (?:listening|audio)\b",
+                r"\bis the camera listener (?:on|running|paused)\b"),
+      args_from_text=_listening_args)
+def camera_listening(action: str = "status") -> str:
+    from . import camera_listener
+    act = _check_text(action, "action", 10).lower()
+    if act not in {"pause", "resume", "status"}:
+        raise ValueError("action must be 'pause', 'resume' or 'status'")
+    if act == "pause":
+        camera_listener.set_paused(True)
+    elif act == "resume":
+        camera_listener.set_paused(False)
+    on = bool(_cfg().get("listener_enabled"))
+    state = "paused" if camera_listener.is_paused() else "listening"
+    return f"Camera listener: {state} ({'enabled' if on else 'not enabled in config'})."
+
+
 # ---------------------------------------------------------------- watch loop
 
 def watch_once(last: dict[str, str]) -> list[str]:
@@ -365,7 +799,8 @@ def watch_once(last: dict[str, str]) -> list[str]:
     for cam in cameras():
         name = cam["name"]
         try:
-            text = describe(cam)
+            jpeg = _snapshot_cam(cam)
+            text = _describe_cam(cam, image=jpeg, fast=True)
         except Exception as exc:
             log.warning("camera %s failed: %s", name, redact(str(exc)))
             continue
@@ -376,13 +811,20 @@ def watch_once(last: dict[str, str]) -> list[str]:
         if changed and cfg.get("alert_on_change", True):
             msg = f"Camera '{name}' changed: {text}"
             alerts.append(msg)
-            _alert(msg)
+            _emit(msg, jpeg)
     return alerts
 
 
-def run_camera_watch(max_cycles: Optional[int] = None,
+def run_camera_watch(max_cycles: int | None = None,
                      sleep: Callable[[float], None] = time.sleep) -> None:
-    """Blocking loop: look at every camera each interval until interrupted."""
+    """Blocking loop: look at every camera each interval until interrupted.
+    With ``listener_enabled`` the 24/7 audio listener runs alongside it."""
+    if _cfg().get("listener_enabled") and max_cycles is None:
+        from . import camera_listener
+        try:
+            camera_listener.start_background()
+        except Exception as exc:  # noqa: BLE001 - the picture loop must keep running
+            log.error("camera listener did not start: %s", redact(str(exc)))
     last: dict[str, str] = {}
     cycles = 0
     while max_cycles is None or cycles < max_cycles:
@@ -402,4 +844,9 @@ def health() -> tuple[bool, str]:
             _cv2()
         except RuntimeError as exc:
             return False, str(exc)
+    if _cfg().get("listener_enabled"):
+        from . import camera_listener
+        ok, why = camera_listener.health()
+        if not ok:
+            return False, why
     return True, f"{len(cams)} camera(s) configured"
