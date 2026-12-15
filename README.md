@@ -4,76 +4,82 @@
 
 # Nymrax
 
-**Your own AI company. You give the orders, it does the work.**
+### An AI company that runs on your own computer.
 
-Talk to it from your phone, your desk, Slack, out loud, or face to face with a live video avatar.
-Behind it, a team of AI departments writes your posts, runs your social media, researches, plans
-and keeps watch, and hands coding work to Claude Code, Codex or Gemini CLI.
+Eleven CrewAI departments, a LangGraph agent with real tools, a social media pipeline for seven
+platforms, voice, cameras and a live video avatar. You reach it from Slack, your phone, your terminal
+or by talking to it. It runs on the model you pick, including free local ones.
 
-Free and open source. Runs on your own computer with the AI model you pick, including free local ones.
+[**Quick start**](#quick-start) · [**Build it with your AI**](#build-it-with-your-ai) · [**Docs**](https://markus864.github.io/nymrax) · [**What's inside**](#whats-inside) · [**Recipes**](docs/recipes.md)
 
-[Try the demo](#quick-start) · [Build it with your AI](#build-it-with-your-ai) · [What's inside](#whats-inside) · [Docs](https://markus864.github.io/nymrax) · [Checklist](docs/checklist.md)
-
-![license](https://img.shields.io/badge/license-Apache--2.0-blue) ![python](https://img.shields.io/badge/python-3.11%2B-blue) ![platforms](https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Docker-lightgrey)
+![license](https://img.shields.io/badge/license-Apache--2.0-blue)
+![python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue)
+![stack](https://img.shields.io/badge/CrewAI%20%C2%B7%20LangGraph%20%C2%B7%20LangChain-black)
+![models](https://img.shields.io/badge/models-Ollama%20%C2%B7%20Claude%20%C2%B7%20GPT%20%C2%B7%20Gemini-7c3aed)
+![platforms](https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Docker-lightgrey)
 
 </div>
 
 ---
 
-## A day with Nymrax
+```text
+07:00  Slack     Morning brief: 3 meetings, 2 emails that need you, rain after 4, 2 posts waiting for you.
+07:02  You       approve apv-0193
+07:02  Nymrax    Approved apv-0193. It will run at its scheduled time (09:40).
+11:15  Camera    Package at the front door (photo attached).
+14:30  You       ask codex to fix the failing date test in billing/
+14:41  Nymrax    Codex finished: 1 file changed, tests pass.
+18:00  Slack     Daily digest: 4 posts out, 1 reply drafted and waiting for you.
+```
 
-- **Morning.** Your briefing is ready before your coffee: today's calendar, the emails that need
-  you, and anything waiting for your OK.
-- **Out and about.** You say "post about our launch." Marketing writes it, a second AI fact-checks
-  it, and it lands on your phone ready to go out to Instagram, Facebook, Threads, LinkedIn and X.
-- **At your desk.** "Ask Claude to fix the login bug." Nymrax hands the job to the coding agent you
-  already use and brings back the result.
-- **While you're busy.** A camera sees a delivery at the front door. You get a Slack message
-  saying what it saw.
-- **Evening.** "How did today's posts do?" It pulls the numbers from your platforms and answers in
-  your terminal, on your phone or out loud.
+*An example day. Every line is a feature that ships in this repo.*
 
-## Your social media on autopilot
+## Why Nymrax
 
-One pipeline from idea to posted, on seven platforms, through their official APIs.
+**A real team, in code.** Marketing, Sales, Customer Success, R&D, Legal, Finance, Security, IT,
+Agent Ops, Embodiment and an Executive office. Each is a **CrewAI** crew of specialist agents with
+its own tools and a permission tier. A hierarchical Chief of Staff crew takes the questions that span
+them. What a crew may touch is decided in code, by its tier.
 
-| | |
+**An agent that does things.** Anything that isn't a department job goes to a **LangGraph** agent loop
+with **LangChain** native tool calling over every tool you've turned on: mail, calendar, Drive,
+tasks, weather, news, web search, your notes, your post stats. It validates every argument, corrects
+its own bad calls and keeps each conversation across restarts in SQLite.
+
+**Memory that's yours.** **Hybrid RAG** (embeddings, keywords and recency) over a markdown vault you
+can open in Obsidian, plus conversation recall and the preferences you've told it. Write your house
+rules once; every department reads them.
+
+**A social media department that works the whole loop.**
+
+| Step | What happens |
 |---|---|
-| **Write** | Marketing drafts posts, captions and carousels in your voice, using your notes and house rules. |
-| **Check** | A second model reviews every post (PASS, FIXED or HOLD). A held post never goes out. |
-| **Publish** | YouTube uploads, Instagram photos, carousels and Reels, Facebook posts and videos, Threads, LinkedIn, X and TikTok. |
-| **Engage** | Reads your YouTube comments and replies to comments on YouTube, Instagram, Facebook, Threads and X. |
-| **Measure** | Views, likes and comments for your posts on each platform, whenever you ask. |
-| **Schedule** | Daily drafting and news digests run on Nymrax's scheduler or the included n8n workflows. |
+| **Write** | Marketing drafts posts in your learned voice and keeps a queue topped up per platform |
+| **Review** | A chain of independent reviewers (other models, or Codex / Claude / Gemini in read-only mode) checks text, pictures and video frames. HOLD stops it |
+| **Schedule** | A slot book picks collision-free times per platform, with minimum gaps and your posting windows, around the clock if you like |
+| **Approve** | A Slack card with Approve and Drop. Approve now and it posts at its slot. Drop it and Marketing rewrites it with your reason |
+| **Publish** | YouTube, Instagram (photos, carousels, Reels), Facebook, Threads, LinkedIn, X and TikTok, through their official APIs |
+| **Engage** | Reply drafts for new comments, re-checked against the live comment before they're filed |
+| **Learn** | Daily stats per platform feed back into the voice profile Marketing writes from |
 
-## Why people keep it running
+**Talk to it however you like.** Terminal, web dashboard, Slack, Telegram, a phone app, voice with
+**Whisper** speech-to-text, its own wake word and ElevenLabs or Kokoro speech, or a live video avatar
+over LiveKit. Every surface reaches the same assistant through one `handle(text)`.
 
-- **Any AI, even a free one.** Run models on your own GPU with Ollama at no cost, or plug in
-  Claude, GPT, Gemini, OpenRouter or any OpenAI-compatible server. Switch with `nymrax model`.
-  Put a cheap model on daily chores and a strong one on reviewing your posts.
-- **CrewAI departments.** Eleven departments (Marketing, Sales, Customer Success, R&D, Legal,
-  Finance, Security, IT and more), each a CrewAI crew of specialist agents with their own tools,
-  run as a sequential pipeline. A hierarchical Chief of Staff crew takes questions that span them.
-  Limits are set in code: what a crew can act on depends on its tier, not on its prompt.
-- **A LangGraph agent with real tools.** Everything else goes to a LangGraph agent loop that calls
-  your tools through LangChain's native tool calling, checks every argument, recovers from its
-  own mistakes, and remembers each conversation across restarts. Ask for your inbox, your
-  calendar, the weather or your post stats and you get the real result.
-- **RAG over your own notes.** Hybrid retrieval (embeddings plus keywords plus recency) over a
-  markdown vault you can open in Obsidian, plus a memory of your preferences and past
-  conversations. Write your house rules once and every agent follows them.
-- **A morning brief in Slack.** A LangGraph briefing graph gathers your calendar, unread email,
-  tasks, weather, news, pending approvals and anything that failed overnight, writes it up and
-  posts it to Slack before you're up.
-- **Voice, vision and a face.** Whisper (faster-whisper) with its own wake-word detector,
-  follow-up conversation and optional clap-to-wake; spoken replies streamed from ElevenLabs with
-  Kokoro and your system voice as fallbacks; cameras through OpenCV with timed watches and photo
-  alerts, a camera audio listener that hears smoke alarms; and a live video avatar over LiveKit.
-- **Plugs into your stack.** An MCP server so Claude Desktop, Cursor and other MCP apps can use its
-  tools, an OpenAI-compatible `/v1/chat/completions` endpoint, an HTTP API, ready-made n8n
-  workflows, Slack, Telegram, Gmail, Google Calendar, Drive, Sheets and Tasks.
-- **Your AI builds your version.** Hand this repo to Claude Code, Codex, Gemini CLI or Cursor. It
-  interviews you, installs only what you need, connects your accounts and builds anything missing.
+**Eyes and ears.** Webcams and IP cameras described by a local vision model, timed watches ("tell me
+when the garage door opens in the next hour"), photo alerts to Slack, and an audio listener that hears
+smoke alarms.
+
+**Hands work to your coding agents.** "ask claude / codex / gemini / agy / cursor to ..." runs the agent
+you already have, in a sandbox, with your secrets stripped from its environment.
+
+**Any model, with a budget.** Ollama on your own GPU at no cost, or Claude, GPT, Gemini, OpenRouter or
+any OpenAI-compatible server. Set a fallback chain for outages. A daily spend cap alerts you at 50% and
+80%, switches paid calls to your local model at 80%, and stops paid calls at 100%.
+
+**Plugs into everything else.** An MCP server for Claude Desktop and Cursor, an OpenAI-compatible
+`/v1/chat/completions` endpoint, an HTTP API, ready-made n8n workflows, and Gmail, Calendar, Drive,
+Sheets and Tasks with your own Google sign-in.
 
 ## Quick start
 
@@ -93,15 +99,32 @@ Or by hand:
 git clone https://github.com/Markus864/nymrax.git && cd nymrax
 python -m venv .venv && . .venv/bin/activate     # Windows: .venv\Scripts\activate
 pip install -e .
-nymrax demo        # see it work with fake data, no keys
-nymrax setup       # pick your model, turn on integrations, paste keys (hidden)
-nymrax doctor      # checks every part and tells you what to fix
-nymrax chat        # talk in the terminal
+nymrax demo        # watch it work on fake data, no keys needed
+nymrax setup       # pick a model, turn on integrations, paste keys into a hidden prompt
+nymrax doctor      # checks every part you turned on and says what to fix
+nymrax chat        # talk to it
 nymrax serve       # API + dashboard at http://127.0.0.1:9101/dashboard/
+nymrax run         # everything: server, scheduler, Slack, voice, cameras
 ```
 
-Docker: `docker compose up -d` (add `--profile ollama` for a local model server,
-`--profile n8n` for automations). See [docs/install.md](docs/install.md).
+Docker: `docker compose up -d` (add `--profile ollama` for a local model, `--profile n8n` for
+automations). Details in [docs/install.md](docs/install.md).
+
+<details>
+<summary><b>More commands</b></summary>
+
+```bash
+nymrax crew marketing "Three post ideas from this week's notes"   # run a department crew
+nymrax crew cos "What needs my attention today?"                  # the chief of staff crew
+nymrax brief                                                       # morning brief now
+nymrax social status                                               # queue, slots, today's plan
+nymrax memory search "pricing decision"                            # search your vault
+nymrax approvals                                                   # what's waiting for you
+nymrax work add --dept agent_ops --schedule every:900 --kind stuck_actions
+nymrax model                                                       # switch models
+```
+
+</details>
 
 ## Build it with your AI
 
@@ -109,31 +132,33 @@ Open this folder in Claude Code, Codex, Gemini CLI, Antigravity, Cursor or any c
 
 > Build my Nymrax. Interview me first, then set it up for my accounts and give me the checklist.
 
-The agent reads [AGENTS.md](AGENTS.md): it asks what you use, writes an inventory, installs only the
-extras you need, walks you through each account, builds integrations Nymrax does not have yet,
-and finishes with `nymrax doctor` clean and a personal `nymrax checklist`.
+Your agent follows [AGENTS.md](AGENTS.md). It asks what you use, writes an inventory, installs only
+the extras you need, walks you through each account and builds what's missing for your setup. The
+[recipes](docs/recipes.md) cover self-repair, learning from videos, system stats, a network allowlist,
+writer fallbacks, shared-resource windows and any service you use that isn't here yet. It finishes when
+`nymrax doctor` is clean and you have your own `nymrax checklist`.
 
 ## What's inside
 
 | Area | What you get |
 |---|---|
-| **Router** | One front door for every surface; approval commands, delegation, departments, tool triggers, then the planner |
-| **Planner** | LangGraph agent loop: LangChain native tool calling, argument validation, self-correction, SQLite-checkpointed sessions |
-| **Models** | Ollama, Anthropic, OpenAI, Gemini, OpenRouter, OpenAI-compatible, demo; daily spend cap with automatic stop |
-| **Departments** | 11 CrewAI crews with their own tools, sequential pipelines, hierarchical chief of staff, tiers enforced in code |
-| **Approvals** | File-per-request queue in your vault, review gate for posts, expiry, idempotent execution |
-| **Scheduler** | LangGraph morning brief to Slack, daily digest, memory upkeep, stuck-action alerts, any `daily@08:00` / `weekly@mon@07:00` / `every:3600` job |
-| **Memory** | Obsidian-compatible vault, hybrid RAG index (sentence-transformers or Ollama embeddings), conversation memory, remembered preferences, daily logs |
-| **Coding agents** | "ask claude / codex / gemini / agy / cursor / ollama to ..." |
-| **Chat & voice** | Terminal, web dashboard, Slack (emoji approvals), Telegram, phone app, OpenAI-compatible API, voice with wake word and follow-ups (faster-whisper + ElevenLabs/Kokoro/system voice) |
-| **Live avatar** | LiveKit + HeyGen LiveAvatar, hard time caps, always stopped |
-| **Vision** | Webcams and IP cameras described by a local vision model, timed watches with a pixel-change gate, photo alerts, smoke-alarm listener, history, digest; glasses/phone `/vision/ask` |
-| **Google** | Gmail, Calendar, Drive, Sheets, Tasks with your own OAuth client; file tidy-up agent for a folder you choose |
-| **Social (official APIs)** | YouTube, Facebook Page + Instagram, Threads, LinkedIn, X, TikTok; every post approved first |
-| **Automation** | n8n client + importable workflow templates, MCP server for Claude Desktop/Cursor, news, web search |
-| **Skills** | Agent skills for graph workflows, good-enough search, ML basics, Rust, harness refining and more; catalog of third-party skills |
+| **Router** | One front door for every surface: approval commands, delegation, `dept: goal`, tool triggers, then the planner |
+| **Planner** | LangGraph agent loop, LangChain tool calling, argument validation, self-correction, SQLite-checkpointed sessions |
+| **Departments** | 11 CrewAI crews, sequential pipelines with retries, hierarchical chief of staff, tool access by tier |
+| **Memory** | Obsidian-compatible vault, hybrid RAG (sentence-transformers or Ollama embeddings), conversation recall, preferences |
+| **Approvals** | Signed requests, Slack Approve/Drop cards, CONFIRM for deletes, payments and messages, run-at-slot scheduling, run-once execution |
+| **Review** | Fallback chain of reviewer models and read-only CLI agents, picture and video-frame review, rubrics per kind, `/tech_review` |
+| **Social** | Post queue, slot book, publisher, repost guard, daily stats, learned voice, reply drafts; 7 platforms on official APIs |
+| **Scheduler** | Morning brief and daily digest to Slack, memory upkeep, stuck-approval alerts, your own `@kind` jobs on `daily@08:00` / `every:3600` |
+| **Models** | Ollama, Anthropic, OpenAI, Gemini, OpenRouter, OpenAI-compatible, `claude_cli`, demo; fallback chain; spend cap with local switch |
+| **Voice & avatar** | faster-whisper, trainable wake word, follow-ups, ElevenLabs / Kokoro / system voice; LiveKit + HeyGen avatar with hard time caps |
+| **Vision** | Local vision model over webcams and IP cameras, timed watches, photo alerts, smoke-alarm listener, `/vision/ask` for phone or glasses |
+| **Google & files** | Gmail, Calendar, Drive (one-folder write guard), Sheets, Tasks; a file tidy-up agent that moves and logs but never deletes |
+| **Interfaces** | Terminal, dashboard, Slack, Telegram, phone app, MCP server, OpenAI-compatible API, HTTP API, n8n workflows |
+| **Coding agents** | Claude Code, Codex, Gemini CLI, Antigravity, Cursor, Ollama, with a scrubbed environment |
+| **Skills** | Agent skills for graph workflows, good-enough search, ML basics, Rust, harness refining; a catalog of third-party skills |
 
-Full list with what each needs: [docs/checklist.md](docs/checklist.md).
+Everything with what it needs: [docs/checklist.md](docs/checklist.md).
 
 ## How it fits together
 
@@ -144,26 +169,29 @@ Full list with what each needs: [docs/checklist.md](docs/checklist.md).
           |            |               |              |              |
      approvals   coding agents   CrewAI crews    tool triggers   LangGraph planner
           |                      (departments)                   (LangChain tools)
-   approval queue  <-- outward tools only ever file requests here
           |
-   you approve  ->  the gated action runs once
+   review chain -> signed approval request -> Slack card / dashboard -> runs once, on time
 ```
 
-## Safety
+Deeper: [architecture](docs/architecture.md) · [departments](docs/departments.md) ·
+[social pipeline](docs/social-pipeline.md) · [review](docs/review.md) · [approvals](docs/approvals.md) ·
+[memory](docs/memory.md)
 
-- Secrets live only in `~/.nymrax/.env` (mode 600). Vault writes refuse text that looks like a key.
-- The HTTP API needs a bearer token; without one it only answers local calls.
-- Outward actions are gated in code (`@requires_approval`), not by prompt.
-- Spend cap per day; departments in the `propose` tier can only file recommendations.
-- See [SECURITY.md](SECURITY.md) to report a problem.
+## Security
+
+- Keys live only in `~/.nymrax/.env`. Vault writes and the reviewer refuse text that looks like a key.
+- Two tokens: an API token for apps, an owner token for decisions. Approvals are HMAC-signed and checked again before they run.
+- Outward actions are gated in code with `@requires_approval`. Coding agents run with secrets stripped from their environment.
+- The MCP server exposes read-only tools. Vault paths can't escape the vault.
+- Report a problem: [SECURITY.md](SECURITY.md).
 
 ## Support the project
 
-Nymrax is free under Apache-2.0. If it saves you time:
-[GitHub Sponsors](https://github.com/sponsors/Markus864). Paid setup help and the extended
-workflow and skills pack are listed in [docs/support.md](docs/support.md).
+Nymrax is free under Apache-2.0. If it's useful to you, **star the repo**; it helps others find it.
+[GitHub Sponsors](https://github.com/sponsors/Markus864) keeps it going, and paid setup help plus the
+extended workflow and skills pack are in [docs/support.md](docs/support.md).
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Third-party services, models and skills
-keep their own terms.
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Third-party services, models and skills keep
+their own terms.

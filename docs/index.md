@@ -2,14 +2,15 @@
 
 # Nymrax
 
-**Your own AI company, running on your own machine.**
+**An AI company that runs on your own computer.**
 
-Nymrax is one assistant you can reach from your terminal, a web dashboard, Slack, your phone,
-your voice or a live video avatar. Behind it sits a team of AI departments, a scheduler, a memory
-vault you can open in Obsidian, and an approval gate that stops anything outward until you say yes.
+Eleven **CrewAI** departments, a **LangGraph** agent that calls your tools through **LangChain**,
+hybrid **RAG** memory over a vault you can open in Obsidian, a social media pipeline for seven
+platforms, **Whisper** voice, cameras and a live video avatar. You reach it from Slack, your phone,
+your terminal or by talking to it, on the model you pick, including free local ones.
 
-It is a template. Take it as it is, or hand it to your own AI coding agent and let it build the
-version that fits your accounts, tools and habits.
+Take it as it is, or hand it to your own AI coding agent and let it build the version that fits
+your accounts, tools and habits.
 
 <div class="grid cards" markdown>
 
@@ -17,6 +18,8 @@ version that fits your accounts, tools and habits.
 - **[Build it with your AI](build-with-ai.md)**: let Claude Code, Codex, Gemini CLI or Cursor set it up with you.
 - **[Checklist](checklist.md)**: every account, key and program, per integration.
 - **[Extend](extending.md)**: add a service in one file.
+- **[Recipes](recipes.md)**: parts your AI builds for your setup.
+- **[Social pipeline](social-pipeline.md)**: write, review, schedule, approve, publish, learn.
 
 </div>
 
