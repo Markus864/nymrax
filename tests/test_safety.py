@@ -142,7 +142,7 @@ def test_secret_in_dict_value_is_caught():
     def push_config(config: dict) -> str:
         return "ok"
 
-    out = push_config({"token": "abcd1234efgh5678"})
+    out = push_config({"token": "abcd1234efgh5678"})  # gitleaks:allow (fake value)
     assert out["status"] == "held"
 
 

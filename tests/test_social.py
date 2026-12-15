@@ -254,9 +254,9 @@ def test_oauth1_matches_published_example(monkeypatch):
     monkeypatch.setattr(sc.time, "time", lambda: 1318622958)
     header = sc.oauth1_header(
         "POST", "https://api.twitter.com/1.1/statuses/update.json?include_entities=true",
-        consumer_key="xvz1evFS4wEEPTGEFPHBog", consumer_secret="kAcSOqF21Fu85e7zjz7ZN2U4ZRhfV3WpwPAoE3Z7kBw",
-        token="370773112-GmHxMAgYyLbNEtIKZeRNFsMKPR9EyMZeS9weJAEb",
-        token_secret="LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE",
+        consumer_key="xvz1evFS4wEEPTGEFPHBog", consumer_secret="kAcSOqF21Fu85e7zjz7ZN2U4ZRhfV3WpwPAoE3Z7kBw",  # gitleaks:allow (published X docs example)
+        token="370773112-GmHxMAgYyLbNEtIKZeRNFsMKPR9EyMZeS9weJAEb",  # gitleaks:allow
+        token_secret="LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE",  # gitleaks:allow
         params={"status": "Hello Ladies + Gentlemen, a signed OAuth request!"})
     assert 'oauth_signature="hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D"' in header
 
