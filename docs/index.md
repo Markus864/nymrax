@@ -1,3 +1,5 @@
+![Nymrax: your own AI company, on your own machine](assets/banner.png)
+
 # Nymrax
 
 **Your own AI company, running on your own machine.**

@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/banner.png" alt="Nymrax: your own AI company, on your own machine" width="100%">
+
 # Nymrax
 
 **Your own AI company, running on your own machine.**
