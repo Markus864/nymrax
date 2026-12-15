@@ -128,7 +128,7 @@ def purge_older_than(days: int = 180) -> int:
     """Drop entries older than ``days`` (rewrites the file). Returns how many were removed."""
     rows = _load_all()
     cutoff = time.time() - days * 86400
-    keep = [r for r in rows if r.get("ts", 0) >= cutoff]
+    keep = [r for r in rows if r.get("ts", 0) > cutoff]  # strict: days=0 drops everything up to now
     purged = len(rows) - len(keep)
     if purged > 0:
         try:
