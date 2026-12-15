@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.png" alt="Nymrax: your own AI company, on your own machine" width="100%">
+<img src="docs/assets/banner.png" alt="Nymrax: hire an entire AI company, run it on your own machine" width="100%">
 
 # Nymrax
 
