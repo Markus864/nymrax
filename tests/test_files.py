@@ -118,8 +118,15 @@ def test_move_duplicates_dry_run_default_then_real_and_undo(base, monkeypatch):
     assert dry["status"] == "dry_run" and dry["would_move"] == 2 and _tree(base) == before
 
     # From here on, nothing in the module may be able to delete.
-    for target in (os, "remove"), (os, "unlink"), (os, "rmdir"), (shutil, "rmtree"):
-        monkeypatch.setattr(*target, lambda *a, **k: pytest.fail("deleted something"))
+    # (Deletes outside the managed folder, like a file-lock probe in the data folder, are allowed.)
+    for mod, name in (os, "remove"), (os, "unlink"), (os, "rmdir"), (shutil, "rmtree"):
+        real = getattr(mod, name)
+
+        def guard(path, *a, _real=real, **k):
+            if os.path.realpath(path).startswith(os.path.realpath(base)):
+                pytest.fail(f"deleted something: {path}")
+            return _real(path, *a, **k)
+        monkeypatch.setattr(mod, name, guard)
 
     done = f.files_move_duplicates(dry_run=False)
     assert done["status"] == "done" and done["moved"] == 2 and done["failed"] == 0

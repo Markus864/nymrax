@@ -200,6 +200,10 @@ def _user_path(base: Path, value: str) -> Path:
     value = str(value or "").strip().strip('"')
     if not value:
         raise FilesError("give a file path (inside the folder, or relative to it)")
+    # Refuse Windows-style escapes on every OS: a drive letter or ".." split on / or \\.
+    if re.match(r"^[A-Za-z]:", value) or ".." in re.split(r"[\\/]+", value):
+        if not Path(value).is_absolute() or not _inside(base, Path(value)):
+            raise FilesError(f"{value} is outside the folder this agent may touch ({base})")
     p = Path(value).expanduser()
     p = p if p.is_absolute() else base / p
     if not _inside(base, p):

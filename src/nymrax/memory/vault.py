@@ -43,6 +43,10 @@ def resolve_inside(rel: str | Path) -> Path:
     """The absolute path of a vault-relative note, refusing anything that lands outside the vault
     (``..``, absolute paths, drive letters, symlinks pointing out). Raises ValueError."""
     base = root().resolve()
+    text = str(rel)
+    # Drive letters and ".." are refused on every OS, also when written with backslashes.
+    if re.match(r"^[A-Za-z]:", text) or ".." in re.split(r"[\\/]+", text):
+        raise ValueError(f"refused: {text!r} is outside the vault")
     try:
         target = (base / rel).resolve()
     except (OSError, ValueError) as exc:
