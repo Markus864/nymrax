@@ -2,12 +2,13 @@
 
 # Nymrax
 
-**An AI company that runs on your own computer.**
+**A multi-agent AI company that runs on your own computer.**
 
 Eleven **CrewAI** departments, a **LangGraph** agent that calls your tools through **LangChain**,
 hybrid **RAG** memory over a vault you can open in Obsidian, a social media pipeline for seven
 platforms, **Whisper** voice, cameras and a live video avatar. You reach it from Slack, your phone,
-your terminal or by talking to it, on the model you pick, including free local ones.
+your terminal or by talking to it. Each kind of work runs on the model you assign to it: local
+models for volume, a strong one where it counts, a different vendor to review the first.
 
 Take it as it is, or hand it to your own AI coding agent and let it build the version that fits
 your accounts, tools and habits.

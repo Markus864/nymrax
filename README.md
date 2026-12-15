@@ -4,9 +4,11 @@
 
 # Nymrax
 
-### An AI company that runs on your own computer.
+### A multi-agent AI company that runs on your own computer.
 
-Eleven CrewAI departments, a LangGraph agent with real tools, a social media pipeline for seven
+Nineteen specialist agents across eleven CrewAI departments, a LangGraph agent with real tools, and the coding
+agents you already use, each on the model that suits its job: local models for the daily work, a strong
+one where quality counts, a different one to check the first. Plus a social media pipeline for seven
 platforms, voice, cameras and a live video avatar. You reach it from Slack, your phone, your terminal
 or by talking to it. It runs on the model you pick, including free local ones.
 
@@ -33,6 +35,37 @@ or by talking to it. It runs on the model you pick, including free local ones.
 ```
 
 *An example day. Every line is a feature that ships in this repo.*
+
+## Many agents, many models, one team
+
+Nymrax is an agent system. Every job goes to the agent built for it, and every agent runs on
+the model you assign to that kind of work. One request can pass through several of them:
+
+```
+ you: "post about Friday's launch"
+   -> router            picks the Marketing department
+   -> Marketing crew    writer agent + editor agent (CrewAI), on your crew model      e.g. local Ollama
+   -> review chain      a second, independent model checks it; then Codex / Claude     e.g. Claude, then GPT
+                        / Gemini in read-only mode if the first reviewer is down
+   -> picture review    a vision model looks at the image or the video frames         e.g. GPT-4o
+   -> slot book         books a time; the approval card lands in Slack
+ you: Approve           -> posts at its slot, stats come back, the voice profile learns
+```
+
+| Role | What does it | Model you pick (examples) |
+|---|---|---|
+| **Main agent** | LangGraph planner: chat, tool calls, follow-ups | `model.provider` / `name`: Claude, GPT, Gemini, or Qwen on Ollama |
+| **Department crews** | 11 CrewAI crews of role agents; a manager LLM runs the hierarchical Chief of Staff | `model.crew_provider` / `crew_name`: a cheap or local model for volume |
+| **Reviewers** | Independent second opinion on posts, replies, scripts, email, with failover | `review.reviewers`: other models, then CLI agents read-only |
+| **Vision** | Camera descriptions, timed watches, picture and video-frame review | `vision_model` + a fast one for polling (e.g. moondream), `review.picture` |
+| **Coding agents** | "ask claude / codex / gemini / agy / cursor / ollama to ..." in a sandbox | the CLIs installed on your machine, each with its own sign-in |
+| **Memory** | Embeddings for hybrid RAG over your vault | sentence-transformers or an Ollama embedding model |
+| **Voice** | Speech in, speech out | faster-whisper locally; ElevenLabs, Kokoro or the system voice |
+| **Fallbacks** | When a provider fails or the day's budget runs low | `model.fallback` chain; at 80% of the cap paid calls switch to your local model |
+
+Run everything locally on one GPU for free, everything in the cloud, or mix them: local models for the
+crews and cameras, a frontier model for the main agent, a different vendor for review so no model ever
+grades its own work.
 
 ## Why Nymrax
 
@@ -144,6 +177,7 @@ writer fallbacks, shared-resource windows and any service you use that isn't her
 |---|---|
 | **Router** | One front door for every surface: approval commands, delegation, `dept: goal`, tool triggers, then the planner |
 | **Planner** | LangGraph agent loop, LangChain tool calling, argument validation, self-correction, SQLite-checkpointed sessions |
+| **Multi-model** | Separate models per role (main, crews, review, vision, embeddings, voice), fallback chains, local switch under budget |
 | **Departments** | 11 CrewAI crews, sequential pipelines with retries, hierarchical chief of staff, tool access by tier |
 | **Memory** | Obsidian-compatible vault, hybrid RAG (sentence-transformers or Ollama embeddings), conversation recall, preferences |
 | **Approvals** | Signed requests, Slack Approve/Drop cards, CONFIRM for deletes, payments and messages, run-at-slot scheduling, run-once execution |
