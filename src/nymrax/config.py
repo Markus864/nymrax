@@ -69,7 +69,12 @@ DEFAULTS: dict[str, Any] = {
 
 def home() -> Path:
     raw = os.environ.get("NYMRAX_HOME", "").strip()
-    return Path(raw).expanduser() if raw else Path.home() / ".nymrax"
+    if raw:
+        return Path(raw).expanduser()
+    # `NYMRAX_DEMO=1 nymrax chat` gets its own folder so fake data never mixes with the real install.
+    if os.environ.get("NYMRAX_DEMO", "").strip().lower() in {"1", "true", "yes"}:
+        return Path.home() / ".nymrax-demo"
+    return Path.home() / ".nymrax"
 
 
 def _deep_merge(base: dict[str, Any], extra: dict[str, Any]) -> dict[str, Any]:

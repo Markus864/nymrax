@@ -50,8 +50,17 @@ def _yes(prompt: str, default: bool = False) -> bool:
 
 
 def _secret_prompt(label: str) -> str:
+    prompt = f"{label} (input hidden, Enter to skip): "
+    # getpass reads the keyboard directly (on Windows it ignores stdin), so with no console it
+    # waits forever: piped answers, CI, Docker, or an AI agent running `nymrax setup`.
+    # Without a terminal, read the next line from stdin like every other question.
+    if not sys.stdin or not sys.stdin.isatty():
+        print(prompt, end="", flush=True)
+        line = sys.stdin.readline() if sys.stdin else ""
+        print()
+        return line.strip()
     try:
-        return getpass.getpass(f"{label} (input hidden, Enter to skip): ").strip()
+        return getpass.getpass(prompt).strip()
     except (EOFError, KeyboardInterrupt):
         return ""
 
@@ -529,18 +538,34 @@ def cmd_agents(args: argparse.Namespace) -> int:
 
 
 def cmd_demo(args: argparse.Namespace) -> int:
-    os.environ["NYMRAX_DEMO"] = "1"
-    config.load(reload=True)
-    from .router import handle
+    import tempfile
 
-    print("Demo mode: fake data, no keys, nothing leaves your machine.\n")
-    for q in ["what's the weather", "check my email", "what's on my calendar",
-              "marketing: three post ideas about our new product",
-              "finance: should I cancel the subscriptions I don't use?", "ask claude to tidy my notes folder"]:
-        r = handle(q, surface="cli", session="demo")
-        print(f"you > {q}\n{r['answer']}\n   ({r['route']})\n")
-    print("Now try `NYMRAX_DEMO=1 nymrax chat` or run `nymrax setup` for the real thing.")
-    return 0
+    # The demo files fake approvals, memory and department output. Keep them out of the real
+    # NYMRAX_HOME, or the owner's first real brief reports the demo's fake items.
+    saved = {k: os.environ.get(k) for k in ("NYMRAX_DEMO", "NYMRAX_HOME")}
+    scratch = tempfile.mkdtemp(prefix="nymrax-demo-")
+    os.environ["NYMRAX_DEMO"] = "1"
+    os.environ["NYMRAX_HOME"] = scratch
+    try:
+        config.load(reload=True)
+        from .router import handle
+
+        print("Demo mode: fake data, no keys, nothing leaves your machine.\n")
+        for q in ["what's the weather", "check my email", "what's on my calendar",
+                  "marketing: three post ideas about our new product",
+                  "finance: should I cancel the subscriptions I don't use?", "ask claude to tidy my notes folder"]:
+            r = handle(q, surface="cli", session="demo")
+            print(f"you > {q}\n{r['answer']}\n   ({r['route']})\n")
+        print("Now try `NYMRAX_DEMO=1 nymrax chat` or run `nymrax setup` for the real thing.")
+        return 0
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        config.load(reload=True)
+        shutil.rmtree(scratch, ignore_errors=True)
 
 
 # ------------------------------------------------------------------ main
