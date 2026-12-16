@@ -580,6 +580,14 @@ def cmd_demo(args: argparse.Namespace) -> int:
         print("Now try `NYMRAX_DEMO=1 nymrax chat` or run `nymrax setup` for the real thing.")
         return 0
     finally:
+        # Memory is saved on background threads. Let them finish while NYMRAX_HOME still points at
+        # the scratch folder, or a late write lands in the real home or recreates the folder.
+        try:
+            from .memory import conversation
+
+            conversation.flush(timeout=10.0)
+        except Exception:  # noqa: BLE001 - cleanup must not hide the demo's own result
+            pass
         for k, v in saved.items():
             if v is None:
                 os.environ.pop(k, None)
@@ -587,6 +595,13 @@ def cmd_demo(args: argparse.Namespace) -> int:
                 os.environ[k] = v
         config.load(reload=True)
         shutil.rmtree(scratch, ignore_errors=True)
+        if os.path.exists(scratch):  # a file closed late (Windows cannot delete an open file)
+            import gc
+            import time
+
+            gc.collect()
+            time.sleep(0.5)
+            shutil.rmtree(scratch, ignore_errors=True)
 
 
 # ------------------------------------------------------------------ main

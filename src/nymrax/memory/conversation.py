@@ -299,9 +299,52 @@ def log_turn_async(user_text: str, assistant_text: str, *, mode: str = "chat", s
                  user_sentiment=user_sentiment or guess_sentiment(user_text), ts=ts)
 
     try:
-        threading.Thread(target=_work, daemon=True).start()
+        _start_tracked(_work)
     except RuntimeError as exc:
         log.debug("could not start the memory thread; dropping this turn: %s", exc)
+
+
+_PENDING: set[threading.Thread] = set()
+_PENDING_LOCK = threading.Lock()
+
+
+def _start_tracked(fn: Callable[[], None]) -> threading.Thread:
+    """Start ``fn`` on a daemon thread that :func:`flush` can wait for."""
+    def _run() -> None:
+        try:
+            fn()
+        finally:
+            with _PENDING_LOCK:
+                _PENDING.discard(threading.current_thread())
+
+    t = threading.Thread(target=_run, daemon=True, name="nymrax-memory")
+    with _PENDING_LOCK:
+        _PENDING.add(t)
+    try:
+        t.start()
+    except RuntimeError:
+        with _PENDING_LOCK:
+            _PENDING.discard(t)
+        raise
+    return t
+
+
+def flush(timeout: float = 10.0) -> bool:
+    """Wait for memory threads still writing or reading. True when none are left.
+
+    Call it before switching NYMRAX_HOME or deleting a data folder (the demo does both), or a
+    late write lands in the wrong place or recreates a deleted folder.
+    """
+    deadline = time.time() + timeout
+    while True:
+        with _PENDING_LOCK:
+            pending = list(_PENDING)
+        if not pending:
+            return True
+        left = deadline - time.time()
+        if left <= 0:
+            return False
+        pending[0].join(timeout=left)
 
 
 # ---------------------------------------------------------------- recall
@@ -385,8 +428,7 @@ def build_recall_block_bounded(query: Optional[str] = None, *, budget_s: float =
         except Exception:  # noqa: BLE001
             box["v"] = ""
 
-    t = threading.Thread(target=_run, daemon=True)
-    t.start()
+    t = _start_tracked(_run)
     t.join(timeout=budget_s)
     return "" if t.is_alive() else box["v"]
 
@@ -488,5 +530,5 @@ def distill_profile(days: int = 1, *, narrator: Optional[Callable[[str, str], st
         return None
 
 
-__all__ = ["log_turn", "log_turn_async", "recent_turns", "build_recall_block", "build_recall_block_bounded",
+__all__ = ["flush", "log_turn", "log_turn_async", "recent_turns", "build_recall_block", "build_recall_block_bounded",
            "distill_profile", "guess_sentiment", "disabled"]

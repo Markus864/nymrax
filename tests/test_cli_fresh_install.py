@@ -81,11 +81,27 @@ def test_demo_removes_its_temp_folder_when_home_is_set(tmp_path, monkeypatch):
     monkeypatch.setenv("NYMRAX_HOME", str(real))
     monkeypatch.delenv("NYMRAX_DEMO", raising=False)
     monkeypatch.setattr("tempfile.tempdir", str(temp_root))
+    # CI also caught the memory thread: each turn is saved on a background thread, and one that
+    # finished after cleanup recreated the folder. Slow the save down so that race always happens.
+    import time
+
+    from nymrax.memory import conversation
+
+    real_log_turn = conversation.log_turn
+
+    def slow_log_turn(*a, **k):
+        time.sleep(0.3)
+        return real_log_turn(*a, **k)
+
+    monkeypatch.setattr(conversation, "log_turn", slow_log_turn)
+    before = _files(real)
 
     assert cli.cmd_demo(None) == 0
+    time.sleep(0.5)  # anything still running after the demo would write now
 
     left = sorted(p.name for p in temp_root.glob("nymrax-demo-*"))
     assert left == [], f"demo left its temp folder behind: {left}"
+    assert _files(real) == before, "a late demo write landed in the real NYMRAX_HOME"
     assert os.environ["NYMRAX_HOME"] == str(real)
     config.load(reload=True)
 
@@ -105,3 +121,15 @@ def test_cost_db_connection_is_closed_after_use(tmp_path, monkeypatch):
     assert guard.today_total() == 0.0
     (tmp_path / "data" / "cost.db").unlink()  # fails on Windows if anything left it open
     config.load(reload=True)
+
+
+def test_flush_waits_for_memory_threads():
+    import threading
+    import time
+
+    from nymrax.memory import conversation
+
+    done = threading.Event()
+    conversation._start_tracked(lambda: (time.sleep(0.2), done.set()))
+    assert conversation.flush(timeout=5.0) is True
+    assert done.is_set()
