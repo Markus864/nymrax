@@ -1,0 +1,74 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:2400px;height:720px;background:#09090B;overflow:hidden}
+body{font-family:'Inter Tight',sans-serif;color:#F4F4F5;position:relative}
+.grid{position:absolute;inset:0;background-image:radial-gradient(#27272A 1.2px,transparent 1.2px);background-size:28px 28px;
+ mask-image:linear-gradient(90deg,transparent 0%,#000 35%,#000 100%);opacity:.9}
+.glow{position:absolute;right:420px;top:120px;width:900px;height:520px;background:radial-gradient(closest-side,rgba(212,255,63,.07),transparent);}
+.left{position:absolute;left:120px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;width:980px}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:22px;letter-spacing:.14em;color:#A1A1AA;text-transform:uppercase;display:flex;align-items:center;gap:16px}
+.dot{width:12px;height:12px;border-radius:50%;background:#D4FF3F;box-shadow:0 0 0 6px rgba(212,255,63,.12)}
+h1{font-weight:800;font-size:168px;letter-spacing:-.045em;line-height:.9;margin:34px 0 30px}
+h2{font-weight:500;font-size:54px;letter-spacing:-.02em;line-height:1.08;color:#E4E4E7}
+h2 em{font-style:normal;color:#D4FF3F}
+.stats{margin-top:46px;display:flex;gap:44px;font-family:'JetBrains Mono',monospace;font-size:22px;color:#71717A}
+.stats b{display:block;font-family:'Inter Tight';font-weight:600;font-size:40px;color:#F4F4F5;letter-spacing:-.02em;margin-bottom:6px}
+.map{position:absolute;left:1090px;top:70px;width:1130px;height:580px}
+svg{position:absolute;inset:0}
+.node{position:absolute;display:flex;align-items:center;gap:12px;padding:0 18px;height:58px;border:1px solid #27272A;background:#111113;border-radius:10px;
+ font-weight:500;font-size:26px;color:#E4E4E7;white-space:nowrap}
+.node small{font-family:'JetBrains Mono',monospace;font-size:17px;color:#71717A;padding:4px 8px;border:1px solid #27272A;border-radius:6px}
+.node.hot small{color:#D4FF3F;border-color:rgba(212,255,63,.35)}
+.router{position:absolute;left:380px;top:236px;width:340px;height:108px;border-radius:14px;border:1px solid rgba(212,255,63,.5);background:#121408;
+ display:flex;flex-direction:column;justify-content:center;padding:0 26px;box-shadow:0 0 60px rgba(212,255,63,.10)}
+.router .t{font-family:'JetBrains Mono',monospace;font-size:16px;color:#D4FF3F;letter-spacing:.12em}
+.router .n{white-space:nowrap;font-weight:600;font-size:28px;letter-spacing:-.02em;margin-top:6px}
+.in{position:absolute;left:0;font-family:'JetBrains Mono',monospace;font-size:21px;color:#A1A1AA;display:flex;align-items:center;gap:10px}
+.in i{width:8px;height:8px;border-radius:2px;background:#52525B}
+.cap{position:absolute;font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:.14em;color:#52525B;text-transform:uppercase}
+</style></head><body>
+<div class="grid"></div><div class="glow"></div>
+<div class="left">
+ <div class="eyebrow"><span class="dot"></span>Open-source multi-agent system</div>
+ <h1>Nymrax</h1>
+ <h2>Hire an entire AI company.<br><em>Run it on your own machine.</em></h2>
+ <div class="stats">
+  <div><b>19</b>agents</div><div><b>11</b>departments</div><div><b>7</b>social platforms</div><div><b>Any</b>model</div>
+ </div>
+</div>
+<div class="map">
+ <svg width="1130" height="580" viewBox="0 0 1130 580" fill="none">
+  <g stroke="#3F3F46" stroke-width="1.5">
+   <!-- inputs -> router -->
+   <path d="M150 60 C 300 60, 300 270, 380 280"/><path d="M150 150 C 300 150, 320 280, 380 285"/>
+   <path d="M150 240 C 300 240, 330 290, 380 290"/><path d="M150 330 C 300 330, 330 295, 380 295"/>
+   <path d="M150 420 C 300 420, 320 300, 380 300"/><path d="M150 510 C 300 510, 300 310, 380 305"/>
+  </g>
+  <g stroke="#52525B" stroke-width="1.5">
+   <path d="M720 270 C 760 270, 760 26, 790 26"/><path d="M720 280 C 760 280, 770 108, 790 108"/>
+   <path d="M720 290 C 770 290, 780 190, 790 190"/><path d="M720 296 C 780 296, 780 272, 790 272"/>
+   <path d="M720 302 C 780 302, 780 354, 790 354"/><path d="M720 310 C 770 310, 770 436, 790 436"/>
+   <path d="M720 318 C 760 318, 760 518, 790 518"/>
+  </g>
+  <g stroke="#D4FF3F" stroke-width="2"><path d="M720 280 C 760 280, 770 108, 790 108"/></g>
+  
+ </svg>
+ <div class="cap" style="left:0;top:4px">You, anywhere</div>
+ <div class="in" style="top:50px"><i></i>Slack</div>
+ <div class="in" style="top:140px"><i></i>Phone</div>
+ <div class="in" style="top:230px"><i></i>Voice</div>
+ <div class="in" style="top:320px"><i></i>Terminal</div>
+ <div class="in" style="top:410px"><i></i>Avatar</div>
+ <div class="in" style="top:500px"><i></i>MCP / API</div>
+ <div class="router"><div class="t">ORCHESTRATOR</div><div class="n">CrewAI + LangGraph</div></div>
+ <div class="node" style="left:790px;top:0px">Executive <small>claude</small></div>
+ <div class="node hot" style="left:790px;top:82px">Marketing <small>qwen3 · local</small></div>
+ <div class="node" style="left:790px;top:164px">Review chain <small>gpt</small></div>
+ <div class="node" style="left:790px;top:246px">Research · Legal · Finance <small>gemini</small></div>
+ <div class="node" style="left:790px;top:328px">Coding agents <small>codex</small></div>
+ <div class="node" style="left:790px;top:410px">Vision &amp; voice <small>local</small></div>
+ <div class="node" style="left:790px;top:492px">+ Sales · Security · IT <small>llama · local</small></div>
+</div>
+</body></html>
