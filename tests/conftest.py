@@ -14,6 +14,25 @@ for _key in ("NYMRAX_API_TOKEN", "NYMRAX_OWNER_TOKEN", "NYMRAX_DEMO"):
     os.environ.pop(_key, None)
 
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _restore_environ():
+    """Put os.environ back after every test.
+
+    config.load() copies .env values into os.environ with setdefault, outside monkeypatch, so a test
+    that runs setup (which writes fresh API/owner tokens) would hand those tokens to every later test.
+    """
+    saved = dict(os.environ)
+    yield
+    os.environ.clear()
+    os.environ.update(saved)
+    from nymrax import config
+
+    config._SETTINGS = None
+
+
 def pytest_sessionfinish(session, exitstatus):
     import shutil
 
