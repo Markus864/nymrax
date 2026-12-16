@@ -69,3 +69,39 @@ def test_setup_completes_with_piped_answers(tmp_path, monkeypatch):
     assert cli.cmd_setup(None) == 0
     assert (tmp_path / "config.yaml").exists()
     config.load(reload=True)
+
+
+def test_demo_removes_its_temp_folder_when_home_is_set(tmp_path, monkeypatch):
+    # The VM rerun found %TEMP%\nymrax-demo-* left behind when NYMRAX_HOME was set: cost.db was
+    # still open, and Windows cannot delete an open file. Use the real mkdtemp in a temp dir we watch.
+    real = tmp_path / "real"
+    real.mkdir()
+    temp_root = tmp_path / "tmp"
+    temp_root.mkdir()
+    monkeypatch.setenv("NYMRAX_HOME", str(real))
+    monkeypatch.delenv("NYMRAX_DEMO", raising=False)
+    monkeypatch.setattr("tempfile.tempdir", str(temp_root))
+
+    assert cli.cmd_demo(None) == 0
+
+    left = sorted(p.name for p in temp_root.glob("nymrax-demo-*"))
+    assert left == [], f"demo left its temp folder behind: {left}"
+    assert os.environ["NYMRAX_HOME"] == str(real)
+    config.load(reload=True)
+
+
+def test_cost_db_connection_is_closed_after_use(tmp_path, monkeypatch):
+    import sqlite3
+
+    from nymrax.cost import guard
+
+    monkeypatch.setenv("NYMRAX_HOME", str(tmp_path))
+    config.load(reload=True)
+    with guard._db() as conn:
+        conn.execute("SELECT 1")
+    with pytest.raises(sqlite3.ProgrammingError):
+        conn.execute("SELECT 1")
+    guard.record(agent_id="t", provider="ollama", model="m", tokens_in=1, tokens_out=1, seconds=0.1)
+    assert guard.today_total() == 0.0
+    (tmp_path / "data" / "cost.db").unlink()  # fails on Windows if anything left it open
+    config.load(reload=True)

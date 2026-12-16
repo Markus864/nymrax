@@ -177,7 +177,7 @@ pip install -e .
 nymrax demo        # the whole system on fake data, no keys needed
 nymrax setup       # pick your models, connect your services
 nymrax doctor      # checks every part you turned on
-nymrax run         # server, dashboard, scheduler, Slack, voice and cameras
+nymrax serve       # server, dashboard, scheduler, plus Slack, voice and cameras if turned on
 ```
 
 Docker: `docker compose up -d` (add `--profile ollama` for local models, `--profile n8n` for

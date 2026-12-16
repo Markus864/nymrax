@@ -23,6 +23,8 @@ import fnmatch
 import logging
 import sqlite3
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -68,14 +70,24 @@ CREATE TABLE IF NOT EXISTS alerts (
 """
 
 
-def _db() -> sqlite3.Connection:
+@contextmanager
+def _db() -> Iterator[sqlite3.Connection]:
+    """Open cost.db, commit on success, and always close it.
+
+    `with sqlite3.connect(...)` alone commits but leaves the file open, and on Windows an open
+    file cannot be deleted (the demo's temp folder stayed behind because of it).
+    """
     conn = sqlite3.connect(str(config.load().data_dir / "cost.db"), timeout=10)
-    conn.executescript(_SCHEMA)
-    try:  # databases made before the local-fallback counter existed
-        conn.execute("ALTER TABLE spend ADD COLUMN routed INTEGER NOT NULL DEFAULT 0")
-    except sqlite3.OperationalError:
-        pass
-    return conn
+    try:
+        conn.executescript(_SCHEMA)
+        try:  # databases made before the local-fallback counter existed
+            conn.execute("ALTER TABLE spend ADD COLUMN routed INTEGER NOT NULL DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass
+        with conn:
+            yield conn
+    finally:
+        conn.close()
 
 
 def _today() -> str:
