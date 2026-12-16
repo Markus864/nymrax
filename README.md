@@ -237,7 +237,7 @@ Details in [SECURITY.md](SECURITY.md).
 ## Support the project
 
 Free and open source under Apache-2.0. If Nymrax just gave you a company, **give it a star** so
-others can find it. [GitHub Sponsors](https://github.com/sponsors/Markus864) keeps it moving; paid
-setup help and the extended skills pack are in [docs/support.md](docs/support.md).
+others can find it. Paid setup help and the extended skills pack are in
+[docs/support.md](docs/support.md).
 
 <sub>Apache-2.0 · [LICENSE](LICENSE) · [NOTICE](NOTICE) · Third-party services, models and skills keep their own terms.</sub>

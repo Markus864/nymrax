@@ -56,7 +56,6 @@ dev = ["pytest>=8.0", "ruff>=0.5", "mkdocs-material>=9.5"]
 Homepage = "https://github.com/Markus864/nymrax"
 Documentation = "https://markus864.github.io/nymrax/"
 Issues = "https://github.com/Markus864/nymrax/issues"
-Funding = "https://github.com/sponsors/Markus864"
 
 [project.scripts]
 nymrax = "nymrax.cli:main"
