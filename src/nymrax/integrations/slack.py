@@ -146,6 +146,33 @@ def _seen(ts: Optional[str]) -> bool:
     return False
 
 
+_CODE = re.compile(r"```.*?```|`[^`\n]+`", re.S)
+
+
+def to_mrkdwn(text: str) -> str:
+    """Turn the Markdown models write into Slack's own format, so `**bold**` and `## Heading` don't show as
+    raw symbols. Code spans and blocks are left exactly as they are."""
+    if not text:
+        return text
+    saved: list[str] = []
+
+    def keep(m: "re.Match[str]") -> str:
+        saved.append(m.group(0))
+        return f"\x00{len(saved) - 1}\x00"
+
+    t = _CODE.sub(keep, text)
+    t = re.sub(r"(?m)^[ \t]*#{1,6}[ \t]+(.+?)[ \t]*#*[ \t]*$", lambda m: "\x01" + m.group(1).strip("*_ ") + "\x02", t)
+    t = re.sub(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", "\x01\\1\x02", t)
+    t = re.sub(r"(?<!\w)__(?=\S)(.+?)(?<=\S)__(?!\w)", "\x01\\1\x02", t)
+    t = re.sub(r"(?m)^([ \t]*)[*+-][ \t]+", "\\1• ", t)
+    t = re.sub(r"(?<![*\w])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![*\w])", r"_\1_", t)
+    t = re.sub(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)", r"<\2|\1>", t)
+    t = re.sub(r"(?m)^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*$", "", t)
+    t = t.replace("\x01", "*").replace("\x02", "*")
+    t = re.sub(r"\x00(\d+)\x00", lambda m: saved[int(m.group(1))], t)
+    return re.sub(r"\n{3,}", "\n\n", t)
+
+
 def _short(text: Any, limit: int = 600) -> str:
     s = str(text).replace("\r", " ").strip()
     return s if len(s) <= limit else s[: limit - 3].rstrip() + "..."
@@ -218,7 +245,7 @@ def post_message(channel: str, text: str, thread_ts: Optional[str] = None) -> di
     if config.load().demo:
         return {"ok": True, "channel": channel, "ts": "1700000000.000100", "demo": True,
                 "text": text, "thread_ts": thread_ts}
-    kwargs: dict[str, Any] = {"channel": channel, "text": text}
+    kwargs: dict[str, Any] = {"channel": channel, "text": to_mrkdwn(text)}
     if thread_ts:
         kwargs["thread_ts"] = thread_ts
     resp = _client().chat_postMessage(**kwargs)
@@ -585,7 +612,7 @@ def _handle_message(event: dict[str, Any], client: Any, bot_id: Optional[str],
     except Exception as exc:
         log.exception("slack: router failed")
         reply = f"Something went wrong handling that: {_short(exc, 200)}"
-    client.chat_postMessage(channel=ch, text=reply, thread_ts=thread_ts)
+    client.chat_postMessage(channel=ch, text=to_mrkdwn(reply), thread_ts=thread_ts)
 
 
 def run_listener() -> None:

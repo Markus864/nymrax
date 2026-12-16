@@ -19,6 +19,7 @@ failed jobs, spend) with no model call at all.
 from __future__ import annotations
 
 import logging
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, TypedDict
@@ -36,6 +37,20 @@ SOURCES: dict[str, tuple[str, dict[str, Any]]] = {
     "Weather": ("weather", {"days": 1}),
     "News": ("news", {}),
 }
+
+# Words that mean a line is about a source. When that source returned nothing (not connected, turned
+# off, or it failed), lines and sections about it are removed from the brief, so the model cannot fill
+# the gap with "no emails need you" or a made-up forecast.
+TOPICS: dict[str, str] = {
+    "Calendar today": r"calendar|meetings?|appointments?|agenda",
+    "Unread email": r"e-?mails?|inbox|unread|messages? to answer",
+    "Tasks": r"to-?dos?|tasks?",
+    "Weather": r"weather|forecast|rain|snow|temperature|sunny|cloudy|wind",
+    "News": r"news|headlines?",
+}
+# A line about these is about the owner's own system (approvals, failed jobs, spend): never removed.
+_HOUSE = re.compile(r"approv|fail|job|spend|spent|cap\b|budget", re.I)
+_HEADING = re.compile(r"^\s*(#{1,6}\s+.*|\*\*[^*]+\*\*:?\s*|__[^_]+__:?\s*)$")
 
 
 class BriefState(TypedDict, total=False):
@@ -97,18 +112,62 @@ def _facts_text(facts: dict[str, str]) -> str:
     return "\n\n".join(f"## {k}\n{v}" for k, v in facts.items())
 
 
+def missing_sources(facts: dict[str, str]) -> list[str]:
+    """Brief sources that returned no data this time (not connected, turned off, or failed)."""
+    return [sec for sec in SOURCES if not (facts.get(sec) or "").strip()]
+
+
+def drop_missing(brief: str, missing: list[str]) -> str:
+    """Remove every line, and every section under a heading, that talks about a source with no data."""
+    pats = [TOPICS[sec] for sec in missing if sec in TOPICS]
+    if not pats:
+        return brief
+    about = re.compile(r"\b(?:%s)\b" % "|".join(pats), re.I)
+    out: list[str] = []
+    skipping = house = False
+    for line in brief.splitlines():
+        if _HEADING.match(line):
+            house = bool(_HOUSE.search(line))
+            skipping = bool(about.search(line)) and not house
+            if skipping:
+                continue
+        elif skipping:
+            continue
+        elif not house and about.search(line) and not _HOUSE.search(line):
+            continue
+        out.append(line)
+    text = "\n".join(out)
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()
+    # a heading left with nothing under it: the next non-blank line is another heading, or there is none
+    lines = text.splitlines()
+    kept = []
+    for i, ln in enumerate(lines):
+        if _HEADING.match(ln):
+            nxt = next((x for x in lines[i + 1:] if x.strip()), None)
+            if nxt is None or (_HEADING.match(nxt) and not ln.lstrip().startswith("# ")):
+                continue
+        kept.append(ln)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
+
+
 def write(state: BriefState) -> dict[str, Any]:
     facts = state.get("facts") or {}
+    missing = missing_sources(facts)
+    have = [sec for sec in facts if sec not in missing]
     profile = vault.profile_text()
+    rule = ""
+    if missing:
+        rule = ("These sources are NOT connected and returned nothing: " + ", ".join(missing) + ". Do not mention "
+                "them at all, not even to say there is nothing or that nothing needs attention. ")
     prompt = (
         "Write my morning briefing from ONLY the facts below. Start with the one or two things that matter most "
-        "today, then calendar, email worth answering, approvals waiting, anything that failed, weather. Short "
-        "sections, plain sentences, no filler. If a section is empty, leave it out. Never add facts.\n\n"
+        "today, then a short section for each of these, in this order, only if it has something in it: "
+        + ", ".join(have) + ". " + rule + "Short sections, plain sentences, no filler. Never add facts.\n\n"
         + _facts_text(facts))
     try:
         brief = models.chat(prompt, system="You are the owner's chief of staff.\n" + (profile or ""),
                             purpose="crew", agent_id="executive.briefing", max_tokens=900)
-        return {"brief": brief, "facts_only": False}
+        return {"brief": drop_missing(brief, missing), "facts_only": False}
     except Exception as exc:  # noqa: BLE001 - the brief must still go out
         log.warning("briefing model failed, sending facts only: %s", exc)
         return {"brief": "Morning briefing (facts only, the model was unavailable)\n\n" + _facts_text(facts),
@@ -157,4 +216,4 @@ def morning_digest() -> dict[str, Any]:
     return {"ok": True, "answer": text}
 
 
-__all__ = ["morning_brief", "morning_digest", "build_graph", "SOURCES"]
+__all__ = ["morning_brief", "morning_digest", "build_graph", "SOURCES", "drop_missing", "missing_sources"]
