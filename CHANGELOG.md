@@ -4,14 +4,19 @@
 
 First public release.
 
-- Router with deterministic routing, delegation, departments and one-hop tool use
-- Models: Ollama, Anthropic, OpenAI, Gemini, OpenRouter, OpenAI-compatible, demo; daily spend cap
-- 11 departments with tiers enforced in code
-- Approval queue in the vault, review gate for posts, Slack/dashboard/CLI/phone decisions
-- Scheduler with daily, weekly and interval jobs
-- Obsidian-compatible memory vault and starter template
-- Integrations: Slack, Google Workspace, voice, live avatar, cameras, weather, news, web search,
-  n8n, YouTube, Facebook + Instagram, Threads, LinkedIn, X, TikTok
-- MCP server, HTTP API, web dashboard, phone app, glasses blueprint
-- Agent skills and skills catalog
-- Setup wizard, doctor, checklist, demo mode, Docker, install scripts
+- Router: deterministic routing first (approvals, delegation, departments, tool triggers), then a
+  LangGraph planner with native tool calling, argument checks and saved sessions
+- Models: Ollama, Anthropic, OpenAI, Gemini, OpenRouter, any OpenAI-compatible server, the Claude CLI
+  and a demo provider; fallback chains and a daily spend cap
+- 11 departments as CrewAI crews with execute / propose / readonly tiers enforced in code, plus a
+  chief of staff crew
+- Approve-first gate: signed requests in the vault, a second model reviews every post, decisions from
+  Slack, the dashboard, the terminal or the phone; expiry cancels, never approves
+- Morning brief (LangGraph) that only reports sources that returned data, scheduled jobs
+- Obsidian-compatible memory vault, hybrid search, conversation memory and remembered preferences
+- Integrations: Slack, Telegram, Google Workspace, voice, live avatar, cameras, weather, news, web
+  search, n8n, YouTube, Facebook + Instagram, Threads, LinkedIn, X, TikTok (official APIs)
+- Coding work handed to Claude Code, Codex, Gemini CLI, Antigravity and Cursor with secrets stripped
+- MCP server, HTTP API, OpenAI-compatible endpoint, web dashboard, phone app
+- Agent skills and skills catalog; AGENTS.md so your own AI builds your version
+- Setup wizard, doctor, checklist, demo mode, Docker, install scripts for Windows, macOS and Linux

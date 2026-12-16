@@ -1,0 +1,26 @@
+name: Feature or integration request
+description: A service, surface or job you want Nymrax to handle.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want it to do
+      description: The outcome, in your own words.
+    validations:
+      required: true
+  - type: input
+    id: service
+    attributes:
+      label: Service or app involved (if any)
+      placeholder: Notion, Discord, Home Assistant ...
+  - type: textarea
+    id: now
+    attributes:
+      label: How you do it today
+  - type: checkboxes
+    id: build
+    attributes:
+      label: Building it yourself?
+      options:
+        - label: I'd like to send a pull request (see docs/extending.md and docs/recipes.md)

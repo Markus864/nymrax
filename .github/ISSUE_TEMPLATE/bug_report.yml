@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in Nymrax doesn't work the way the docs say.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please remove keys, tokens, account ids, hostnames and IP addresses
+        from anything you paste. Security problems go through the private "Report a vulnerability"
+        button on the Security tab, not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. nymrax setup ...
+        2. nymrax chat "..."
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Output of `nymrax doctor`
+      render: text
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error or traceback
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Nymrax version or commit
+      placeholder: 0.1.0 or the output of `git rev-parse --short HEAD`
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [Windows, macOS, Linux, WSL, Docker]
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+  - type: input
+    id: model
+    attributes:
+      label: Model provider and model
+      placeholder: ollama / llama3.1:8b

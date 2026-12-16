@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security problem
+    url: https://github.com/Markus864/nymrax/security/advisories/new
+    about: Report it privately, please don't open a public issue.
+  - name: Setup help and docs
+    url: https://github.com/Markus864/nymrax/tree/main/docs
+    about: Install, every integration step by step, recipes and the checklist.

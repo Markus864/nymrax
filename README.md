@@ -180,6 +180,12 @@ nymrax doctor      # checks every part you turned on
 nymrax serve       # server, dashboard, scheduler, plus Slack, voice and cameras if turned on
 ```
 
+Running models locally? Install [Ollama](https://ollama.com) and run `ollama pull llama3.1:8b` (the
+default) before `nymrax setup`. Keys and tokens go in `~/.nymrax/.env`: `nymrax setup` asks for each one
+in a hidden prompt, or paste them into that file yourself (`.env.example` lists every name). For Slack you
+need a bot token and an app token (`SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`); [docs/integrations/slack.md](docs/integrations/slack.md)
+makes the app from a manifest in two minutes.
+
 Docker: `docker compose up -d` (add `--profile ollama` for local models, `--profile n8n` for
 automations). Details in [docs/install.md](docs/install.md).
 
