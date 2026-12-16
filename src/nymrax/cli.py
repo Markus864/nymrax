@@ -49,12 +49,33 @@ def _yes(prompt: str, default: bool = False) -> bool:
     return default if not val else val.startswith("y")
 
 
+def _console_input() -> bool:
+    """True only when stdin is an interactive keyboard getpass can read.
+
+    isatty() is not enough on Windows: `< NUL` is a character device, so isatty() is True, yet
+    getpass reads the console and waits forever. Ask Windows whether stdin is a real console.
+    """
+    if not sys.stdin or not sys.stdin.isatty():
+        return False
+    if os.name != "nt":
+        return True
+    try:
+        import ctypes
+        import msvcrt
+
+        handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+        mode = ctypes.c_uint32()
+        return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
+    except Exception:
+        return False
+
+
 def _secret_prompt(label: str) -> str:
     prompt = f"{label} (input hidden, Enter to skip): "
     # getpass reads the keyboard directly (on Windows it ignores stdin), so with no console it
     # waits forever: piped answers, CI, Docker, or an AI agent running `nymrax setup`.
     # Without a terminal, read the next line from stdin like every other question.
-    if not sys.stdin or not sys.stdin.isatty():
+    if not _console_input():
         print(prompt, end="", flush=True)
         line = sys.stdin.readline() if sys.stdin else ""
         print()

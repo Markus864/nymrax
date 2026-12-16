@@ -22,6 +22,8 @@ def test_demo_leaves_real_home_untouched(tmp_path, monkeypatch):
     monkeypatch.setenv("NYMRAX_HOME", str(real))
     monkeypatch.delenv("NYMRAX_DEMO", raising=False)
     before = _files(real)
+    scratch = tmp_path / "demo-scratch"
+    monkeypatch.setattr("tempfile.mkdtemp", lambda **k: (scratch.mkdir() or str(scratch)))
 
     assert cli.cmd_demo(None) == 0
 
@@ -38,6 +40,13 @@ def test_demo_env_without_home_uses_separate_folder(monkeypatch):
     assert config.home() == Path.home() / ".nymrax-demo"
     monkeypatch.setenv("NYMRAX_DEMO", "0")
     assert config.home() == Path.home() / ".nymrax"
+
+
+def test_nul_stdin_is_not_a_console(monkeypatch):
+    # `nymrax setup < NUL` on Windows: isatty() is True but it is not a keyboard.
+    with open(os.devnull) as nul:
+        monkeypatch.setattr("sys.stdin", nul)
+        assert cli._console_input() is False
 
 
 def test_secret_prompt_reads_stdin_without_console(monkeypatch):
