@@ -256,13 +256,15 @@ def test_bad_dir_names_rejected(base):
 
 
 # ------------------------------------------------------------------ rename
-def test_rename_with_given_name_is_sanitized_and_logged(base):
+def test_rename_with_given_name_is_sanitized_and_logged(base, monkeypatch):
     p = _write(base / "scan0001.txt", "Invoice 1042 from Acme")
     r = f.files_rename("scan0001.txt", "acme invoice 1042")
     assert r["status"] == "dry_run" and p.exists()
     done = f.files_rename("scan0001.txt", "acme/invoice:1042", dry_run=False)
     assert done["moved"] == 1 and (base / "acme_invoice_1042.txt").exists() and not p.exists()
     assert f.files_revert_last(dry_run=False)["reverted"] == 1 and p.exists()
+    # An empty name asks the model; keep the test off any model this machine happens to run.
+    monkeypatch.setattr(f, "_llm", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no model in tests")))
     for bad in ("..", "con", "", "   "):
         r = f.files_rename("scan0001.txt", bad, dry_run=False)
         assert r["status"] in {"refused", "nothing_to_do"} and p.exists()
